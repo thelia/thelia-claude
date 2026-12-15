@@ -130,6 +130,10 @@ On a non-zero exit, `ddev composer <cmd>` shows only stderr, which hides PHPUnit
 
 Composer 2.10 and later refuse by default to install a version covered by a registered security advisory. An exact pin on a series whose every release carries an advisory becomes unsolvable, with a message that names none of this ("could not be found in any version"). Widen the constraint or opt out explicitly.
 
+## `composer-patches` on shared hosting
+
+`cweagans/composer-patches` downloads patches into `/tmp/composer-patches`. On a shared host where that folder belongs to another account, the patch fails after the packages were extracted, leaving them unpatched. Run Composer with a `TMPDIR` that belongs to the account, then `composer reinstall <patched package>` to apply the patch.
+
 ## `installer-paths` reinstalls over a local clone
 
 A package installed through `installer-paths` (modules, themes) is reinstalled from the registry by any `composer update` or `composer require`, over the directory it targets. A local development clone placed there is clobbered. Use a path repository with `symlink: true` for local work.
