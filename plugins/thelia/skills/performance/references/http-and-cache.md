@@ -25,7 +25,7 @@ Side effect to check: a RewriteUrl redirect rule that targeted an image no longe
 The mechanism is in the Thelia 3 skill, `references/front-office.md`, "Shared cache of public pages" (core 3.4 and later). The operations side:
 
 - A proxy that passes whenever a cookie is present caches nothing on a shop that sets a session cookie. The core strips the session cookie on shared pages; check that the proxy sees the stripped response.
-- A `Vary: User-Agent` header fragments the cache into one copy per browser string. It is often added by a hosting-provider macro, for example a `SameSite` cookie rule conditioned on the `User-Agent`. Have it removed: payment returns now come back as GET requests and `SameSite=Lax` is enough.
+- A `Vary: User-Agent` header fragments the cache into one copy per browser string. It is often added by a hosting-provider macro, for example a `SameSite` cookie rule conditioned on the `User-Agent`. Have it removed once the payment modules are checked: when every bank and PayPal return comes back as a GET request (or as a server-to-server notification), `SameSite=Lax` keeps the session and the macro is not needed; a return posted by the bank to the shop still needs `SameSite=None`.
 - Without a tag-based purge module on the proxy (`xkey` for Varnish), a purge by key does nothing and a page stays stale until its TTL (`shared_cache_ttl`). Pick the TTL knowing that.
 - **After every deployment, purge the whole host.** Compiled asset names change, and a kept page then calls files that no longer exist.
 - Verify with `curl -sI <url>` twice: the proxy's age header must rise on the second call. A page with a cookie, a cart or a form with a session token stays private, which is expected.
@@ -34,7 +34,7 @@ The mechanism is in the Thelia 3 skill, `references/front-office.md`, "Shared ca
 
 A module that serves its JS or CSS through a route (an address like `/module/app.js?v=<hash>`) pays a kernel boot, a session and a `Set-Cookie` per request, and the proxy will not keep the response because of the cookie.
 
-Publish those assets as real files under `public/` at deployment, at the same address. Add a deployment check that stops the release when the copy is missing: otherwise the route is shadowed by nothing, or worse the browser keeps an old file for a year under the new `?v=`.
+Publish those assets as real files under `public/` at deployment, at the same address. Add a deployment check that stops the release when the copy is missing: otherwise, after a module update, the web server serves the old file under the new `?v=` and browsers keep it for a year.
 
 ## Expiry headers
 
