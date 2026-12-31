@@ -5,7 +5,7 @@ description: "API Platform resources for Symfony (Doctrine) and Thelia 3 (Propel
 
 # API Platform 4.2+: Development Standards
 
-These standards apply to API Platform 4.2+ projects on Doctrine ORM (standard Symfony). The Propel bridge (Thelia 3) remains on AP 3.x compatibility mode. See the dedicated section and `references/propel-resources.md` for Propel-specific patterns.
+These standards apply to API Platform 4.2+ projects on Doctrine ORM (standard Symfony). The Propel bridge (Thelia 3) has its own providers, processors and filters. See the dedicated section and `references/propel-resources.md` for Propel-specific patterns.
 
 ## Quick Reference
 
@@ -28,10 +28,10 @@ AP 4.2 introduces five major features that change development patterns on Doctri
 | **ObjectMapper Integration** | `#[Map(target: Entity::class)]` on the DTO resource. Auto-decorator Provider/Processor applied upstream | Custom Provider/Processor for 1-to-1 mapping |
 | **JsonStreamer** | `extraProperties: ['json_streamer' => true]` on the operation | Standard Serializer on large collections (+32% RPS) |
 | **Metadata Mutators** | `ResourceMutatorInterface` / `OperationMutatorInterface` services | Scattered attribute edits on each resource |
-| **QueryParameter** | `parameters:` on each operation, new minimal `FilterInterface` | `#[ApiFilter]` (deprecated in AP 5.0) |
+| **QueryParameter** | `parameters:` on each operation, new minimal `FilterInterface` | `#[ApiFilter]` (deprecated since AP 4.4) |
 | **Link Provider** | `new Link(provider: ..., identifiers: ...)` | Monolithic providers that re-parse the URL |
 
-**Propel bridge (Thelia 3)**: these features do not apply. The Propel bridge remains on AP 3.x compatibility mode. Continue using `PropelResourceInterface`, `#[ApiFilter]`, and `ResourceAddonInterface`.
+**Propel bridge (Thelia 3)**: use `PropelResourceInterface` and `ResourceAddonInterface`, and declare filters with `#[QueryParameter]` and the Thelia filter classes. The core resources use none of the other features of this table.
 
 ## Doctrine Resources (Standard Symfony)
 
@@ -282,7 +282,7 @@ See `references/propel-resources.md` for complete Propel/Thelia examples.
 
 ### AP 4.2+: `QueryParameter` (recommended for new Doctrine projects)
 
-See the "API Platform 4.2: Key Features" section above and `references/filters.md` (QueryParameter section). New Doctrine development declares filters via `parameters:` on each operation. `#[ApiFilter]` remains supported but is deprecated in AP 5.0.
+See the "API Platform 4.2: Key Features" section above and `references/filters.md` (QueryParameter section). New Doctrine development declares filters via `parameters:` on each operation. `#[ApiFilter]` still works but is deprecated since AP 4.4.
 
 ### `#[ApiFilter]` (legacy, AP 3.x / 4.x)
 
@@ -307,10 +307,12 @@ use Thelia\Api\Bridge\Propel\Filter\BooleanFilter;
 use Thelia\Api\Bridge\Propel\Filter\OrderFilter;
 use Thelia\Api\Bridge\Propel\Filter\RangeFilter;
 
-#[ApiFilter(SearchFilter::class, properties: ['ref', 'title' => 'word_start'])]
-#[ApiFilter(BooleanFilter::class, properties: ['visible'])]
-#[ApiFilter(OrderFilter::class, properties: ['position', 'createdAt'])]
-#[ApiFilter(RangeFilter::class, properties: ['price'])]
+#[QueryParameter(key: 'ref', filter: SearchFilter::class, property: 'ref')]
+#[QueryParameter(key: 'title', filter: SearchFilter::class, property: 'title', filterContext: 'word_start')]
+#[QueryParameter(key: 'visible', filter: BooleanFilter::class, property: 'visible')]
+#[QueryParameter(key: 'order[position]', filter: OrderFilter::class, property: 'position')]
+#[QueryParameter(key: 'price[gte]', filter: RangeFilter::class, property: 'price')]
+#[QueryParameter(key: 'price[lte]', filter: RangeFilter::class, property: 'price')]
 ```
 
 ### SearchFilter Strategies
@@ -447,7 +449,7 @@ Throw specific domain exceptions from processors. API Platform handles the rest.
 | API coupled to entity | Breaking changes on model refactor | DTO as Resource (Doctrine) |
 | Custom Provider/Processor for direct mapping (AP 4.2) | Unnecessary boilerplate | ObjectMapper + `#[Map]` |
 | Large collection serialization without streaming | Timeout / memory exhaustion | `json_streamer: true` on the operation |
-| `#[ApiFilter]` on new AP 4.2+ code | Deprecated in AP 5.0 | Use `QueryParameter` per operation |
+| `#[ApiFilter]` on new AP 4.2+ code | Deprecated since AP 4.4 | Use `QueryParameter` per operation |
 | Scattered metadata edits (security/groups) | Hard to maintain | Metadata Mutator |
 
 ## Checklist
@@ -480,6 +482,6 @@ Throw specific domain exceptions from processors. API Platform handles the rest.
 
 - AP 4.2 features in detail (ObjectMapper, JsonStreamer, Metadata Mutators, QueryParameter, Link Provider): [references/api-platform-42-features.md](references/api-platform-42-features.md)
 - Complete Doctrine examples with AP 4.2 (ObjectMapper, streaming, providers, processors, input/output DTOs): [references/doctrine-resources.md](references/doctrine-resources.md)
-- Complete Propel/Thelia examples (simple, i18n, relations, addon, AP 3.x compatibility mode): [references/propel-resources.md](references/propel-resources.md)
+- Complete Propel/Thelia examples (simple, i18n, relations, addon): [references/propel-resources.md](references/propel-resources.md)
 - Filter details (QueryParameter 4.2, legacy strategies, HTTP queries, simplified FilterInterface): [references/filters.md](references/filters.md)
 - Complete JWT flow (login, authenticated requests, security): [references/security-jwt.md](references/security-jwt.md)

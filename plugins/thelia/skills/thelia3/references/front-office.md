@@ -166,7 +166,7 @@ Synchronous, internal AP call. Do NOT call inside a Twig loop without caching.
 
 ### Shared cache of public pages
 
-The core can let a proxy (Varnish, CDN) share anonymous pages: shop configuration `shared_cache_mode` (`disabled` by default, `announce`, `enabled`), classes in `core/lib/Thelia/Core/SharedCache/`. This exists on the development branch of the core; check that the release you target has it. Every `resources()` call made while a page renders is recorded, and the page is tagged with cache keys derived from the resources it read.
+The core can let a proxy (Varnish, CDN) share anonymous pages: shop configuration `shared_cache_mode` (`disabled` by default, `announce`, `enabled`), classes in `core/lib/Thelia/Core/SharedCache/`. Every `resources()` call made while a page renders is recorded, and the page is tagged with cache keys derived from the resources it read.
 
 **A page that reads a resource the core does not know is not shared at all.** Core resources (`/api/front/products`, `categories`, ...) map to keys by themselves. Any other path, such as a module's own `resources('/api/...')`, marks the page as incomplete, so it is neither tagged nor shared. Because a module that renders on every page (a header banner, for example) does this on all of them, one such module turns the cache off for the whole shop.
 
@@ -260,7 +260,7 @@ Patterns:
 
 ## 6. TwigComponents
 
-`symfony/ux-twig-component` (`^2.36 || ^3.1`). Stateless, no Ajax.
+`symfony/ux-twig-component` (`^2.36`). Stateless, no Ajax.
 
 ```php
 namespace FlexyBundle\Components\Molecules\ProductCard;
@@ -302,11 +302,11 @@ Twig invocation:
 
 **Trap**: calling `DataAccessService` in `mount()` = synchronous internal AP call on every inclusion. No native cache. For lists, pass data from the parent.
 
-### `provide()` / `inject()` on PHP 8.3
+### `provide()` / `inject()`
 
-`symfony/ux-twig-component` ships `provide()` and `inject()` from 3.0 on, but 3.0 requires PHP 8.4. On PHP 8.3 Composer resolves the 2.x line, where those functions do not exist, and every compound component fails to render. The theme fills the gap itself with `FlexyBundle\Twig\ComponentContextExtension`, which registers the two functions and then returns nothing when `symfony/ux-twig-component >= 3.0` is installed, so the package's own implementation always wins on 8.4. Backing store `FlexyBundle\Twig\ComponentContext` keeps a stack of frames pushed on `PreRenderEvent` and popped on `PostRenderEvent`; `inject()` walks it innermost-first, so a provided value is scoped to the providing component and its subtree.
+`symfony/ux-twig-component` ships `provide()` and `inject()` from 3.0 on. Flexy requires the 2.x line, where those functions do not exist and every compound component would fail to render. The theme fills the gap itself with `FlexyBundle\Twig\ComponentContextExtension`, which registers the two functions and then returns nothing when `symfony/ux-twig-component >= 3.0` is installed, so the package's own implementation wins there. Backing store `FlexyBundle\Twig\ComponentContext` keeps a stack of frames pushed on `PreRenderEvent` and popped on `PostRenderEvent`; `inject()` walks it innermost-first, so a provided value is scoped to the providing component and its subtree.
 
-Do not add your own `provide`/`inject` Twig functions in a module: you would collide with one of the two implementations depending on the PHP version in use.
+Do not add your own `provide`/`inject` Twig functions in a module: you would collide with one of the two implementations.
 
 ## 7. Stimulus
 
@@ -403,16 +403,16 @@ Public output is AssetMapper's, under `/assets/frontOffice/{theme}/`. The old `t
 
 ### Building for production
 
-What `bin/install` runs is a development build. A production deployment needs two more steps:
+What `bin/install` runs is a development build. A production deployment needs one more step, once the cache is warm:
 
 ```bash
-php bin/console tailwind:build --minify
-php bin/console asset-map:compile
+php Thelia importmap:install --env=prod
+php Thelia asset-map:compile --env=prod
 ```
 
-`tailwind:build` on its own writes unminified CSS. `asset-map:compile` writes the mapped assets and their manifest into the public directory; AssetMapper's dev server, which serves them on the fly otherwise, defaults to the debug flag and is therefore off in production. Skip the compile and the front office loads with no CSS and no JavaScript, on a page that is otherwise fine.
+Outside debug, `asset-map:compile` first rebuilds the Flexy stylesheet minified and the back-office one compressed, so `tailwind:build --minify` is not needed. It then writes a `.gz` copy of each text asset, plus `.br` and `.zst` when the tools are installed. The machine that compiles must reach GitHub once, or already hold the Tailwind binary in `var/tailwind/`. `asset-map:compile` writes the mapped assets and their manifest into the public directory; AssetMapper's dev server, which serves them on the fly otherwise, defaults to the debug flag and is therefore off in production. Skip the compile and the front office loads with no CSS and no JavaScript, on a page that is otherwise fine.
 
-Run both again after any deployment that touches templates. Tailwind v4 scans the Twig sources, so a utility class used for the first time in a template only reaches the stylesheet once a build has seen it.
+Run it again after any deployment that touches templates. Tailwind v4 scans the Twig sources, so a utility class used for the first time in a template only reaches the stylesheet once a build has seen it.
 
 ## 12. Virtual product download
 
@@ -468,7 +468,7 @@ Each block type resolves to `blocks/<type>.html.twig`, looked up in the active t
 | `active-front-template` = non-existent directory | always a valid `flexy` value in DB |
 | LiveComponents answer 404 | `/_components` route needs `defaults: ignore_thelia_view: true` |
 | Front page 500 right after install | `importmap:install` / `tailwind:build` did not run - assets missing |
-| `provide()` / `inject()` undefined on PHP 8.3 | ux-twig-component resolves to 2.x; the theme's `ComponentContextExtension` supplies them - do not add your own |
+| `provide()` / `inject()` undefined | ux-twig-component 2.x has neither; the theme's `ComponentContextExtension` supplies them - do not add your own |
 | Component named with `name:` or `template:` | prefix is empty and the template is derived from the class path - write the attribute bare |
 | A form rendering as bare Symfony markup | no theme is global any more; add `{% form_theme form with flexy_form_themes only %}` |
 | A module JSON or webhook route answers a themed 404 page | it is still going through `ViewListener`; add `defaults: ['ignore_thelia_view' => true]` |
@@ -480,14 +480,15 @@ Each block type resolves to `blocks/<type>.html.twig`, looked up in the active t
 | `false\|default(true)` renders `true` | `default` treats `false` as empty; write `(flag ?? true)`, with parentheses when `not` precedes it |
 | A visit that resets a state (checkout step, cart) fires on mere hover | Turbo and speculation rules prefetch links with `GET`; ignore requests that carry `Sec-Purpose: prefetch` (or `X-Sec-Purpose`) in anything that writes |
 | A `LiveAction` trusts a quantity, a product sale element or a delivery module id posted by the browser | every LiveProp and action argument is user input; check it again on the server against the stored cart line or the list of valid values |
-| Generic back-office labels (`Search`, `Edit`, `Account`) replace the theme's text in the front | the back-office theme's `translations/messages.<locale>.php` joins the same `messages` domain; give the theme its own keys |
+| Generic back-office labels (`Search`, `Edit`, `Account`) replace the theme's text in the front | a back-office theme before 2.0 ships its catalogue in the same `messages` domain; the 2.x theme uses its own, `backoffice`. A module that fills `messages` does the same harm: use the module's domain |
 
 ## Front-office pitfalls seen in production
 
 - Every error path inside a `data-turbo="true"` zone (the checkout) must answer a redirect or a 4xx status, never `200`. Turbo Drive discards a `200` response to a form POST, so the buyer sees nothing. A `curl` of the same URL looks fine, which is why the defect survives manual checks.
 - `webp.generate: true` in the LiipImagine configuration sends every image URL through the on-demand resolve path, which no cache can serve.
 - A shop answering `200` on both the bare domain and `www` splits visitors into two carts: the session cookie is host-only. Redirect to one canonical host before suspecting the cart code.
-- The front sets a session cookie on every response. A shared cache (Varnish, CDN) can serve nothing publicly until that cookie is stripped for anonymous pages; the core's shared cache does it (see §3), but only for pages whose every `resources()` read is known to it.
+- Reading a page opens no session, so an anonymous response carries no cookie until something writes: a cart, a login, a flash message, a form token kept in the session. A module that writes to the session on every page makes them all private, for the shared cache too (see §3).
+- The session cookie is `Secure` over HTTPS, so a page served over HTTP loses the cart and the login. Redirect HTTP to HTTPS. Behind a proxy that ends TLS, declare the proxy in `framework.trusted_proxies`, or the shop believes it is on HTTP and the cookie is not `Secure`.
 - After `tailwind:build`, the browser may keep the previous hashed stylesheet; hard-reload with cache busting before concluding that a rule is dead.
 - Before styling markup rendered by a module, check the class actually present in the rendered HTML. A theme/module class mismatch produces no error, only dead rules.
 - A single-segment rewritten URL requested with a trailing slash can hit the front catch-all instead of the SEO resolver: the two disagree on the trailing slash. Normalize the URL at the edge or in the rewriting router.

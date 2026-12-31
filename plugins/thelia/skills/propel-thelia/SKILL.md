@@ -29,8 +29,7 @@ Thelia 3 uses **Propel 2** (ActiveRecord ORM, not Doctrine). It is a maintained 
 ## The Thelia Fork
 
 Repo: `https://github.com/thelia/Propel2.git`, branch `thelia3.0`
-Composer package: `thelia/propel` (`dev-thelia3.0`)
-0 commits behind upstream.
+Composer package: `thelia/propel`, installed from its tagged releases (`^1.0`)
 
 ### The 4 waves of changes
 
@@ -419,8 +418,9 @@ core/lib/Thelia/Api/
         new GetCollection(uriTemplate: '/admin/products'),
     ],
 )]
-#[ApiFilter(filterClass: SearchFilter::class, properties: ['ref', 'title' => 'word_start'])]
-#[ApiFilter(filterClass: BooleanFilter::class, properties: ['visible'])]
+#[QueryParameter(key: 'ref', filter: SearchFilter::class, property: 'ref')]
+#[QueryParameter(key: 'title', filter: SearchFilter::class, property: 'title', filterContext: 'word_start')]
+#[QueryParameter(key: 'visible', filter: BooleanFilter::class, property: 'visible')]
 class Product extends AbstractTranslatableResource
 {
     #[Groups([self::GROUP_ADMIN_READ])]

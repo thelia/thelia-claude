@@ -28,7 +28,7 @@ The mechanism is in the Thelia 3 skill, `references/front-office.md`, "Shared ca
 - A `Vary: User-Agent` header fragments the cache into one copy per browser string. It is often added by a hosting-provider macro, for example a `SameSite` cookie rule conditioned on the `User-Agent`. Have it removed once the payment modules are checked: when every bank and PayPal return comes back as a GET request (or as a server-to-server notification), `SameSite=Lax` keeps the session and the macro is not needed; a return posted by the bank to the shop still needs `SameSite=None`.
 - Without a tag-based purge module on the proxy (`xkey` for Varnish), a purge by key does nothing and a page stays stale until its TTL (`shared_cache_ttl`). Pick the TTL knowing that.
 - **After every deployment, purge the whole host.** Compiled asset names change, and a kept page then calls files that no longer exist.
-- Verify with `curl -sI <url>` twice: the proxy's age header must rise on the second call. A page with a cookie, a cart or a form with a session token stays private, which is expected.
+- Verify with `curl -sI <url>` twice: the proxy's age header must rise on the second call. A page with a cookie, a cart or a form with a session token stays private, which is expected. To make a page with a form shareable, list the token id of the form (its name, unless it sets `csrf_token_id`) under `framework.csrf_protection.stateless_token_ids`.
 
 ## Assets served by PHP
 

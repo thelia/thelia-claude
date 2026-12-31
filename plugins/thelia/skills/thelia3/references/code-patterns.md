@@ -21,6 +21,7 @@
 - Hidden fields auto-added: `success_url`, `error_url`, `error_message`. A module that checks a posted `success_url` against open redirects must anchor with `\z` or the `D` modifier (`$` also matches before a trailing newline) and reject control characters: the browser strips tabs and newlines from a URL, so `/\t/evil.example` becomes `//evil.example`.
 - Dispatches `FORM_BEFORE_BUILD.{name}` and `FORM_AFTER_BUILD.{name}`.
 - `static getName()`: canonical name for `getForm('name')` Twig + `formService->getFormByName()`.
+- A field that sets a customer password takes the constraint `new CustomerPassword()` (`Thelia\Domain\Customer\Validator`) next to `new NotBlank()`. It applies the one rule of the shop: `password.length` characters (12 by default), a lowercase letter, an uppercase letter, a digit and a special character. Never write the length in a help text or a `minlength`: read it from `CustomerPasswordRule::minimumLength()`. It does not belong on a sign-in form, since older passwords stay valid.
 - `FirewallForm extends BaseForm`: adds rate-limit / brute-force protection.
 - `BruteforceForm extends FirewallForm`.
 
@@ -317,6 +318,8 @@ final class AccountController extends BaseFrontController
 }
 ```
 
+An invokable controller (`__invoke()`) that extends `BaseAdminController` needs a signed-in administrator like any other. A route open to visitors sets the default `'not-logged' => '1'`.
+
 Admin: `extends BaseAdminController`, uses `checkAuth([], [], AccessManager::VIEW)`.
 
 ```php
@@ -403,6 +406,18 @@ Mail traps, queue or not, since `MailerFactory::send()` goes through the bus:
 - Anything written "after sending" (order history of a mail) belongs in a transport-time listener, not after `MailerFactory::send()`, which returns as soon as the mail is queued.
 
 For other slow work (stock recalculation, PDF generation), dispatch a message to `async` rather than building another queue.
+
+### Recurring tasks
+
+The shop has one Symfony schedule, `thelia`. A worker plays it (`messenger:consume scheduler_thelia`), or the server's crontab runs the same commands one by one; never both. A module adds its task on a command:
+
+```php
+#[AsCommand(name: 'mymodule:sync-stock')]
+#[AsCronTask('15 * * * *', schedule: 'thelia')]
+final class SyncStockCommand extends Command { /* ... */ }
+```
+
+Give the command in the README of the module too: a shop on a crontab does not see the attribute. The tasks of the core read their cron expression from the environment (`THELIA_SCHEDULE_*`), and an empty value turns one off.
 
 ## 9. Repository pattern - Propel queries and third-party APIs
 
@@ -589,15 +604,15 @@ final class WishlistRepositoryTest extends IntegrationTestCase
 
 ## 10. CSRF tokens (`TokenProvider`) and SSR fragments
 
-### CSRF tokens for GET links/actions
+### CSRF tokens outside a form
 
-Beyond the auto CSRF from `BaseForm` and `#[LiveAction]`, GET tokenized links/actions go through `Thelia\Tools\TokenProvider`:
+Beyond the auto CSRF from `BaseForm` and `#[LiveAction]`, an action button or a script goes through `Thelia\Tools\TokenProvider`. The action is a `POST` (or `DELETE`), never a GET link:
 
-- `assignToken()` returns a token **stable per session**: it reads the existing token from session in the service constructor (`assignTokenFromSession()`) and only generates a new one (stored in session) **if absent**. All links and forms on the same page share the same token - no need to generate one per link.
-- `checkToken($value)` re-reads the session and compares; throws `TokenAuthenticationException('Tried to validate an invalid token')` on mismatch.
-- `refreshToken()` forces regeneration (resets to `null` then `assignToken()`). **Avoid** while a page has already rendered tokenized links: their token would become invalid.
+- `assignToken()` returns a token **stable per session**: it reads the token of the session and only generates a new one (stored in session) **if absent**. All buttons and forms on the same page share the same token - no need to generate one per button.
+- `checkRequestToken($request)` reads the `_token` body field, then the `X-CSRF-Token` header, and throws `TokenAuthenticationException` on a missing or wrong token. A token that only travels in the URL is refused: it would leak through access logs and the `Referer` header.
+- `checkToken($value)` compares a value you read yourself, and refuses it the same way when it came from the query string.
 
-Diagnosing "Tried to validate an invalid token": if `_token` values in the DOM are consistent but the click fails, the session changed between render and click - look for a request (often AJAX) that regenerated the token.
+Diagnosing "Tried to validate an invalid token": if `_token` values in the DOM are consistent but the click fails, the session changed between render and click - look for a login, a logout or a request (often AJAX) that replaced the session. "Tried to validate a token sent in the URL" means the link or the script still uses `?_token=`.
 
 ### SSR fragments via `render(controller(...))`
 
@@ -607,7 +622,47 @@ When a template embeds a sub-controller (`render(controller('App\\Controller\\X:
 $id = $request->attributes->getInt('id') ?: $request->query->getInt('id');
 ```
 
-## 11. Code traps
+## 11. Feature flags
+
+A feature delivered over several releases can ship behind a flag. A service that implements `Thelia\Domain\FeatureFlag\FeatureFlagProviderInterface` (auto-tagged) returns the flags of the module:
+
+```php
+public function featureFlags(): iterable
+{
+    yield new FeatureFlag('mymodule_new_export', 'New export screen', introducedIn: '2.1', removedIn: '3.0', translationDomain: 'mymodule');
+}
+```
+
+Read it with `FeatureFlags::isEnabled('mymodule_new_export')`, or `feature_flag('mymodule_new_export')` in Twig. The environment variable `FEATURE_FLAG_MYMODULE_NEW_EXPORT` decides first. The store setting comes next, only for a flag declared with `editableByMerchant: true`, then the default. `removedIn` is required: remove the flag and the code it guards in that version.
+
+## 12. Catalogue search
+
+`Thelia\Domain\Search\SearchService` is the one entry point, whatever engine the shop runs:
+
+```php
+$result = $this->search->search(new SearchQuery($term, $locale, families: ['product'], limit: 20));
+$ids = $result?->idsOf('product');   // null: no engine could answer, query the database
+```
+
+`null` and an empty result are two different answers. `null` means there is no engine, it is down, or the language is not indexed: fall back to a Propel query. An empty result means nothing matches. `redirectFor()` gives the page the merchant chose for a term, and synonyms are applied by `search()`.
+
+To plug something in, implement one of these interfaces of `Thelia\Domain\Search\Contract` on an autoconfigured service:
+
+| Interface | Role |
+|---|---|
+| `SearchEngineInterface` | an engine (`isAvailable()`, `index()`, `remove()`, `purge()`, `search()`) |
+| `SearchableDocumentProviderInterface` | one more family of documents to index; the core brings products, categories, contents, folders and brands |
+| `SearchTermRewriterInterface` | changes the term before the engine sees it |
+| `SearchTermExpanderInterface` | adds equivalent terms |
+| `SearchRedirectResolverInterface` | sends a term to a page of the shop |
+
+- One engine answers: the highest priority on the tag `thelia.search.engine`. With two installed, the core logs a warning.
+- An engine whose index was never built for the language must throw, not return an empty result: the database then answers instead of telling the shopper that nothing exists.
+- The core sends the writes of the catalogue to the engine through Messenger, from the Propel saves. A raw SQL write or a bulk `->update([...])` saves no model and leaves the index as it was: run `php Thelia thelia:search:reindex --family=product`.
+- `ProductSearchedEvent`, dispatched under its class name, tells that a shopper submitted a search. A theme with its own search page dispatches it once per search, or the search report of the back office stays empty.
+- TntSearch 5 is an engine of this contract. Its `WeightEvent` and `ExtendQueryEvent` only apply to its indexes of customers and orders, and its 4.x classes (`TntSearch\Index\Product`, `Service\Synonym`...) are gone. A project that uses one of them keeps `thelia/tnt-search-module` on `^4.3.4`.
+
+## 13. Code traps
 
 | Trap | Fix |
 |---|---|

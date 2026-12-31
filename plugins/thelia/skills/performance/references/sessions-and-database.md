@@ -2,7 +2,9 @@
 
 ## Session files
 
-Thelia starts a session on every request: the kernel listener's warmup touches it and the language is written to it. Every anonymous visit, robots included, creates a session file.
+`KernelListener::warmupSession()` opens a session only for a browser that comes back with its cookie. A new visitor gets one on the first write: a cart, a login, a language or currency other than the one the request gives, a CSRF token kept in the session, a flash message. Before core 3.4.4, every request started one.
+
+Session files that pile up on a current core therefore come from a page that writes. Request a public page with `curl -sI` and no cookie: a `Set-Cookie` of the session names the culprit. The usual ones are a module that stores something on every page, and a form in the header or the footer whose token lives in the session. List the id of such a form under `framework.csrf_protection.stateless_token_ids`.
 
 On Debian and its derivatives `session.gc_probability` is `0`, and the `sessionclean` cron only cleans the `save_path` of `php.ini`. A shop that keeps its sessions in a project folder (such as `local/session`) is therefore never cleaned and accumulates tens of thousands of files a day, which slows down every session read.
 

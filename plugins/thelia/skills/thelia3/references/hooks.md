@@ -15,7 +15,7 @@ Top module events:
 | `CART_SET_DELIVERY_MODULE` / `CART_SET_PAYMENT_MODULE` | - | Carrier / payment selection |
 | `ORDER_PAY` / `ORDER_BEFORE_PAYMENT` | - | Payment |
 | `ORDER_UPDATE_STATUS` / `ORDER_SEND_CONFIRMATION_EMAIL` | - | Order cycle |
-| `ORDER_BEFORE_CREATE` / `ORDER_AFTER_CREATE` | - | Order creation |
+| `ORDER_PRODUCT_BEFORE_CREATE` / `ORDER_PRODUCT_AFTER_CREATE` | - | Each line of an order being created (there is no `ORDER_BEFORE_CREATE` nor `ORDER_AFTER_CREATE`) |
 | `CUSTOMER_CREATEACCOUNT` / `CUSTOMER_LOGIN` / `CUSTOMER_LOGOUT` / `CUSTOMER_UPDATEACCOUNT` | - | Customer lifecycle |
 | `PRODUCT_CREATE` / `PRODUCT_UPDATE` / `CATEGORY_CREATE` | - | Catalog CRUD |
 | `COUPON_CONSUME` / `NEWSLETTER_SUBSCRIBE` | - | Marketing |
@@ -246,10 +246,10 @@ Read the arguments at the call too: a hook listener that expects a name the temp
 
 Front themes declare extension points in Twig; modules answer them in pure code. No database rows, no admin screen, no relation to the legacy `hook()` system (which stays for BO/email/PDF).
 
-Theme side (Flexy declares 20 points, convention `page.zone.position`):
+Theme side (convention `page.zone.position`):
 
 ```twig
-{{ theme_hook('layout.head') }}
+{{ theme_hook('layout.head.bottom', {breadcrumb}) }}
 {{ theme_hook('product.details.bottom', {product: product}) }}
 ```
 
@@ -285,7 +285,9 @@ Key facts:
 - Layout points pass NO parameters - inject `RequestStack` to know the current page (SEO/analytics modules). Page points pass their entity: read the id from `$parameters` (`account.bottom` receives `customer`, `product.details.bottom` receives `product`), never from the request.
 - Flexy renders ONLY services implementing `ThemeHookInterface` (discovered automatically, no registration). A `BaseHook` declared through `getSubscribedHooks()` is never rendered by `theme_hook()`, even with a matching hook name: port it to `supports()` + `render()`.
 - Typical insertion points: `layout.head.bottom`, `layout.body.bottom`, `account.bottom` (check the active theme for the exact list).
-- Flexy points: `layout.head`, `layout.body.top`, `layout.header.bottom`, `layout.footer.top`, `layout.body.bottom`, then `home|product|category|cart|checkout|account|order-placed` `.top`/`.bottom` plus `product.details.bottom`. Primary use case: SEO / JS analytics (`layout.head` for meta/JSON-LD/GTM script, `layout.body.top` for the GTM noscript).
+- Flexy points on every page: `layout.head.top`, `layout.head.bottom`, `layout.head.<view>` (`layout.head.product`, `layout.head.checkout-cart`: a stylesheet or a script for one page), `layout.body.top`, `layout.header.actions`, `layout.header.bottom`, `layout.footer.top`, `layout.footer.links`, `layout.body.bottom`. Most pages have a `.top` and a `.bottom` (`home`, `product`, `category`, `brand`, `cart`, `checkout`, `account`, `order-placed`), and some blocks have their own (`product.details.bottom`, `product-card.bottom`, `cart.item.bottom`, `checkout.payment.extra`, `account-order.item.bottom`). Nothing calls a bare `layout.head`. The README of Flexy lists the points with their parameters.
+- `product-card.bottom` renders once per card of a listing: read what it needs for the whole page at once.
+- `checkout.payment.extra` sits in a LiveComponent, where a `<script>` does not run on a re-render: load the script from `layout.head.checkout-payment`.
 - `final readonly class` works here (constructor DI, unlike `BaseHook`).
 - To hide or limit what a module's theme hook renders, decorate (`#[AsDecorator]`) the service that implements `ThemeHookInterface`: the `thelia.theme_hook` tag moves to the decorator, and the module stays untouched.
 

@@ -5,15 +5,15 @@ description: "Porting a Thelia 2 module to Thelia 3: directory and namespace lay
 
 # Thelia 2 to Thelia 3: Module Migration Guide
 
-> Covers porting a T2 module to T3 (Symfony 7.4 LTS, API Platform 4.3, PHP 8.3 or later) and modernizing an older T3 module that predates auto-registration.
+> Covers porting a T2 module to T3 (Symfony 7.4 LTS, API Platform 4.4, PHP 8.3 or later) and modernizing an older T3 module that predates auto-registration.
 
 ## 1. Breaking changes at a glance
 
 | Aspect | Thelia 2 | Thelia 3 | Impact |
 |---|---|---|---|
-| PHP | 8.0 - 8.2 | **8.3 or 8.4** | strict_types, modern types |
+| PHP | 8.0 - 8.2 | **8.3 to 8.5** | strict_types, modern types |
 | Symfony | 6.0 - 6.3 | **7.4 LTS** | PHP 8 attributes, MapRequestPayload, Voters |
-| API | API Platform 3.x | **4.3 standalone** | Propel-based resources, addons |
+| API | API Platform 3.x | **4.4 standalone** | Propel-based resources, addons |
 | Front templates | Smarty `.html` | **Twig `.html.twig`** (Flexy) | Full template rewrite |
 | Front data | `{loop}` Smarty | `resources('/api/front/...')` | Internal API Platform call |
 | Front interactivity | Hooks + manual JS | **LiveComponents + Stimulus** | Reactive components |
@@ -116,7 +116,7 @@ Resource T3:
     operations: [new GetCollection(), new Get()],
     normalizationContext: ['groups' => ['front:brand:read']],
 )]
-#[ApiFilter(filterClass: BooleanFilter::class, properties: ['visible'])]
+#[QueryParameter(key: 'visible', filter: BooleanFilter::class, property: 'visible')]
 class Brand extends AbstractTranslatableResource
 {
     #[Groups(['front:brand:read'])]
@@ -161,7 +161,7 @@ Result in JSON:
 {
   "id": 12,
   "email": "...",
-  "customerCustomerFamily": {"code": "pro"}
+  "CustomerCustomerFamily": {"code": "pro"}
 }
 ```
 
@@ -274,7 +274,7 @@ Rules:
 
 Modules that relied on `thelia/open-api-module` (controllers extending `BaseAdminOpenApiController`, models extending `BaseApiModel`, endpoints under `/open_api/*`) need a full replacement. The module was a pre-bridge shim before native API Platform support landed.
 
-### 10.1 Target: native AP 4.3 resources
+### 10.1 Target: native API Platform resources
 
 After migration:
 - One or more `Api/Resource/*` classes with `/api/admin/*` and `/api/front/*` operations.
@@ -482,14 +482,17 @@ Payment modules that type-hint the old OpenApi event class (PayPal, Payzen, Cawl
 
 Not every popular Thelia 2 module gets a Thelia 3 port. These are deliberately left on the 2.x line because the Thelia 3 core or the default Twig back office covers their features natively; do not migrate, fix or count them for a Thelia 3 project even when a tag numbered 3.x exists in their repository:
 
-- `EasyOrderManager`, `EasyProductManager`, `EasyCustomerManager` — filterable order, product and customer lists are native screens of the Twig back office.
 - `OpenApi` (`thelia/open-api-module`) — replaced by the API Platform integration of the core (see section 10).
 - `BetterSeo` — replaced by `SEOne` on Thelia 3.
+
+`EasyOrderManager`, `EasyProductManager` and `EasyCustomerManager` do have a Thelia 3 release. Check first whether the shop still needs them: filterable order, product and customer lists are native screens of the Twig back office.
 
 ## 11. Migration pitfalls
 
 | Pitfall | Solution |
 |---|---|
+| A `customer`, `address` or `order` loop returns nothing in an e-mail, a PDF or a back-office page | these loops read the signed-in customer by default. Say whose rows you want: `current="false"` on `customer`, `customer="*"` or an id on `order`, an id on `address` |
+| API keys and passwords of the module stored in clear | declare their names in `getSecretConfigNames()`, see `modules.md` in the `thelia3` skill |
 | Module on filesystem but absent from database | `module:refresh` then `module:activate` |
 | Stale Twig cache after template override | `cache:clear` |
 | `module_template_dirs.php` stale | `cache:clear` after activation |
@@ -512,7 +515,7 @@ Not every popular Thelia 2 module gets a Thelia 3 port. These are deliberately l
 | Module tables in the wrong charset | Add the `<vendor type="mysql">` engine/charset block; mirror core conventions (tree parents non-FK with a default, `onUpdate="RESTRICT"`) |
 | A leftover Thelia 2 module in `local/modules/` | Its schema (`<database name="thelia">`) is merged into the combined schema and crashes tests and PHPStan. Remove it |
 | `module:refresh` dies on a PHP fatal about an incompatible method signature (`isValidDelivery()`...) on a server | a Thelia 2 module folder is still there, active or not: the command reflects the class of every `module.xml` it finds, and a signature fatal cannot be caught. The deployment removes the folders of modules that were not ported |
-| Ported back-office actions and blocks exposed to any admin | Thelia 2 modules often changed state through GET links with no token or permission check; port them as POST + CSRF + `checkAuth()`. `BaseHook` checks no access either: a hook that renders a module's tab, menu entry or block checks the admin's VIEW right on the module itself |
+| Ported back-office actions and blocks exposed to any admin | Thelia 2 modules often changed state through GET links with no token or permission check; port them as POST + CSRF + `checkAuth()`. The core refuses a token in the URL, so an unported `?_token=` link fails. `BaseHook` checks no access either: a hook that renders a module's tab, menu entry or block checks the admin's VIEW right on the module itself |
 | `<thelia>3.0.0</thelia>` activates on `3.0.0-betaN` | The pre-release suffix is stripped before comparing. State the minimum you really tested |
 | `<thelia>` treated as an upper bound | It accepts a range (`>=2.5.0 <3.0.0`) but stays a minimum on its own. A `preActivation()` that refuses must throw with a message; `return false` yields a generic error |
 | Module extending another module resolves the parent's T2 release | Constrain both Composer `require` and module.xml `<required>` to the parent's Thelia 3 major |
@@ -547,6 +550,8 @@ Not every popular Thelia 2 module gets a Thelia 3 port. These are deliberately l
 - [ ] No `ApiPlatform\Api\*` or `ApiPlatform\Exception\*` imports
 - [ ] No `openapiContext:` on operations (use `openapi: new Operation(...)`)
 - [ ] `module.xml` has no `<module>OpenApi</module>` requirement
+- [ ] No `?_token=` link: the token is posted, or sent in the `X-CSRF-Token` header
+- [ ] API keys, passwords and signing keys declared in `getSecretConfigNames()`
 - [ ] Propel tinyint setters receive `int` (0/1), not `bool`
 - [ ] Propel decimal setters receive `string`, not `float`
 - [ ] `declare(strict_types=1)` in every PHP file

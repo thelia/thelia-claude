@@ -44,15 +44,17 @@ The same code behaves differently on the two. Compare `information_schema.COLUMN
 
 - `image_formats`: a fresh install writes `webp`, the update script inserts it empty, so no `<source>` is rendered. Set it in the migration.
 - The 3.3 update adds the `order_shipped` message and `order_shipped_email_enabled = 1`: customers start receiving a shipping e-mail the old shop never sent. Turn it off in the migration if the shop did not send one.
+- `password.length`: 12 by default for customers, who also need a lowercase letter, an uppercase letter, a digit and a special character in a new password. Passwords already stored still sign in. Correct the help texts of the theme, and the scripts that create customers.
+- `THELIA_ENCRYPTION_KEY`: without it the shop runs but refuses to save a secret (SMTP password, API key of a module) with an `EncryptionKeyException`. Generate one with `php Thelia thelia:secrets:generate-key`, declare it on every server, then run `php Thelia thelia:secrets:encrypt` once. Back it up apart from the database.
 - `order_status_transition` (3.1): a status with no row is free, which keeps the old behavior. Once a status has rows, an order can only move to the listed targets (`OrderStatusTransitionGuard`), and a custom status nobody can reach is dead. When you seed the graph, seed it for every status, custom ones included.
 - `active-mail-template` and `active-pdf-template` must name Twig themes. A Thelia 2 shop has Smarty ones, and the core has no Smarty: no order, account or password e-mail leaves and no invoice renders, with the error only in the logs.
-- Message bodies and subjects stored in the database (`message_i18n`) are often Smarty (`{$order_ref}`, `{assign}`): rewrite them in Twig. A subject goes through `renderString()` with auto-escaping, so `l'article` becomes `l&#039;article` unless the template marks it safe. The subject sent is the stored one: `Message::buildMessage()` does not read the template's `<title>`.
+- Message bodies and subjects stored in the database (`message_i18n`) are often Smarty. The core rewrites a bare `{$order_ref}` and `{config key="..."}` when it renders them, and nothing else: `{assign}`, a modifier or a property access goes out as typed, so rewrite those in Twig. A stored message may only use an allow list of Twig tags, filters and functions; one that breaks it is not sent, and only the log says so. `php Thelia mail:check-messages` lists them and exits with 1 when it finds any. A subject goes through `renderString()` with auto-escaping, so `l'article` becomes `l&#039;article` unless the template marks it safe. The subject sent is the stored one: `Message::buildMessage()` does not read the template's `<title>`.
 
 ## 5. Front, SEO and server
 
 - The document root is `public/`. A server still on `web/` returns every page with status 200 and the right HTML but no stylesheet: check in a browser, not with `curl`.
 - `thelia-project` ships a static `public/robots.txt`. The web server serves it before Thelia, so a module that answers `/robots.txt` per domain from the database is never reached. Delete the file when a module owns robots.
-- Thelia 2 redirections (https, `www`, `index.php`) belong in one 301 to the canonical address. Behind a TLS proxy, Apache builds absolute redirects in http: read `X-Forwarded-Proto`, and declare the proxy in `TRUSTED_PROXIES` or Symfony treats every request as http.
+- Thelia 2 redirections (https, `www`, `index.php`) belong in one 301 to the canonical address. Behind a TLS proxy, Apache builds absolute redirects in http: read `X-Forwarded-Proto`, and declare the proxy in `framework.trusted_proxies`, or Symfony treats every request as http and the session cookie is not `Secure`.
 - Compare the old and new sites URL by URL (status, redirect target, canonical, hreflang, robots meta, sitemap entries), per language and per domain. SEO regressions do not show in user journeys.
 
 ## 6. Before the cutover

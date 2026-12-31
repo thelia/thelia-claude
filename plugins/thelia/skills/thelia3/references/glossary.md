@@ -1,6 +1,6 @@
 # Thelia 3 Vocabulary - Complete Glossary
 
-> Exhaustive reference of classes, interfaces, services, attributes, Twig functions, and constants used in Thelia 3 module development (SF 7.4 LTS, AP 4.3, PHP 8.3 or later).
+> Exhaustive reference of classes, interfaces, services, attributes, Twig functions, and constants used in Thelia 3 module development (SF 7.4 LTS, AP 4.4, PHP 8.3 or later).
 
 ## Module lifecycle
 
@@ -39,7 +39,7 @@
 | `PropelPersistProcessor` | Built-in processor for `Post/Put/Patch` |
 | `PropelRemoveProcessor` | Built-in processor for `Delete` |
 | `EagerLoadingExtension` | Auto JOIN for `#[Relation]` |
-| `FilterExtension` | Applies Thelia `#[ApiFilter]` |
+| `FilterExtension` | Applies the Thelia filters, declared with `#[QueryParameter]` or `#[ApiFilter]` |
 | `ResourceAddonExtension` | JOINs addon tables |
 | `PaginationExtension` | AP pagination |
 | `QueryCollectionExtensionInterface` / `QueryItemExtensionInterface` | Custom auto-tagged query extensions |
@@ -54,7 +54,8 @@
 | `#[Column]` | Override Propel column mapping |
 | `#[CompositeIdentifiers]` | Composite primary keys |
 | `#[ApiResource]` | API Platform (uriTemplate, operations, groups) |
-| `#[ApiFilter]` | Declares a Thelia filter |
+| `#[QueryParameter]` | Declares one public key of a Thelia filter |
+| `#[ApiFilter]` | Older way to declare a Thelia filter, deprecated by API Platform 4.4, still applied |
 | `ApiResourcePropelTransformerService` | Propel <-> Resource mapping |
 | `MetadataService::canUserAccessResource()` | Operation security check |
 | `JwtDecorator` | OpenAPI JWT login decorator |
@@ -87,7 +88,7 @@
 | `FlexyBundle\Components\` | PSR-4 root on the theme's `components/`; TwigComponent `name_prefix` is empty |
 | `flexy_form_themes` | Twig global listing the Flexy form theme; opt in with `{% form_theme form with flexy_form_themes only %}` |
 | `ViewController` | Theme-owned front catch-all `/{_view}`, route `flexy_view`, delegates to `DefaultController::noAction()` |
-| `ComponentContextExtension` | Supplies `provide()` / `inject()` on PHP 8.3, where ux-twig-component resolves to 2.x |
+| `ComponentContextExtension` | Supplies `provide()` / `inject()`, which ux-twig-component 2.x lacks |
 | `config/views.yaml` | Theme file declaring internal views (root templates that are not pages) |
 | `InternalViewsDeclaration` | Reads `config/views.yaml`; `ViewRenderer` 404s a request naming an internal view |
 | `importmap.php` | AssetMapper entrypoints and vendor packages (replaces Webpack Encore) |
@@ -196,6 +197,8 @@
 | `AbstractPaymentModule` | Payment base |
 | `PaymentModuleInterface` | Contract (`pay`, `isValidPayment`, `manageStockOnCreation`) |
 | `PAYMENT_MODULE_TYPE = 3` | Module type constant |
+| `PaymentModuleWithRefundInterface` / `PaymentOperationResult` | Refund through the provider, and what the module answers |
+| `PaymentRefundService` / `PaymentTransactionRecorder` | Starts a refund / the only writer of the payment journal |
 | `AbstractDeliveryModule` | Delivery base |
 | `AbstractDeliveryModuleWithState` | Variant with states/regions |
 | `DeliveryModuleInterface` | Contract (`getPostage`, `isValidDelivery`, `handleVirtualProductDelivery`) |
@@ -208,9 +211,11 @@
 | Symbol | Description |
 |---|---|
 | `SecurityContext::isGranted(roles, resources, modules, accesses)` | Checks admin DB profiles - resources/accesses combined in **AND** (for OR: iterate) |
-| `Tools\TokenProvider` | CSRF for GET links/actions: `assignToken()` (stable per session), `checkToken()`, `refreshToken()` |
+| `Tools\TokenProvider` | CSRF for actions outside a form: `assignToken()` (stable per session), `checkRequestToken()` (body field `_token` or header `X-CSRF-Token`, never the URL) |
 | `BaseAdminController::checkAuth()` | Admin guard pattern |
 | `Lexik JWT 3.2` | Token-based API auth - `JWT_TOKEN_TTL` (default 3600s) + refresh flow `/api/{front,admin}/token/refresh` (`JWT_REFRESH_TOKEN_TTL` default 30 days) |
+| `BaseModule::getSecretConfigNames()` | Settings of a module encrypted in the database with `THELIA_ENCRYPTION_KEY` |
+| `CustomerPassword` / `CustomerPasswordRule` | Constraint and rule of every customer password |
 | `RefreshTokenService` | Cache-backed single-use refresh token storage (admin/customer scoped) |
 | `access_control` | Injected by Reflection on `extensionConfigs` (`TheliaKernel:107-115`) |
 | `security:` ExpressionLanguage | On `#[ApiResource]` operation |
@@ -240,7 +245,7 @@
 | `TheliaEvents::CART_SET_DELIVERY_MODULE` / `CART_SET_PAYMENT_MODULE` | Carrier / payment selection |
 | `TheliaEvents::ORDER_PAY` / `ORDER_BEFORE_PAYMENT` | Payment |
 | `TheliaEvents::ORDER_UPDATE_STATUS` / `ORDER_SEND_CONFIRMATION_EMAIL` | Order cycle |
-| `TheliaEvents::ORDER_BEFORE_CREATE` / `ORDER_AFTER_CREATE` | Order creation |
+| `TheliaEvents::ORDER_PRODUCT_BEFORE_CREATE` / `ORDER_PRODUCT_AFTER_CREATE` | Each line of an order being created |
 | `TheliaEvents::CUSTOMER_CREATEACCOUNT` / `CUSTOMER_LOGIN` / `CUSTOMER_LOGOUT` | Customer lifecycle |
 | `TheliaEvents::PRODUCT_CREATE` / `PRODUCT_UPDATE` | Catalog CRUD |
 | `TheliaEvents::FORM_AFTER_BUILD` / `FORM_BEFORE_BUILD` | Form extension |
