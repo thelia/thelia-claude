@@ -209,7 +209,7 @@
 | Symbol | Description |
 |---|---|
 | `SecurityContext::isGranted(roles, resources, modules, accesses)` | Checks admin DB profiles - resources/accesses combined in **AND** (for OR: iterate) |
-| `Tools\TokenProvider` | CSRF for GET links/actions: `assignToken()` (stable per session), `checkToken()`, `refreshToken()` |
+| `Tools\TokenProvider` | CSRF for actions outside a form: `assignToken()` (stable per session), `checkRequestToken()` (body field `_token` or header `X-CSRF-Token`, never the URL) |
 | `BaseAdminController::checkAuth()` | Admin guard pattern |
 | `Lexik JWT 3.2` | Token-based API auth - `JWT_TOKEN_TTL` (default 3600s) + refresh flow `/api/{front,admin}/token/refresh` (`JWT_REFRESH_TOKEN_TTL` default 30 days) |
 | `RefreshTokenService` | Cache-backed single-use refresh token storage (admin/customer scoped) |

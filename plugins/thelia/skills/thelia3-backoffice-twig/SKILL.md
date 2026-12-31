@@ -74,12 +74,14 @@ Server side, not AJAX. The controller (or the hook, for a module configuration p
 
 The back-office uses two translation systems at once, and you need to know which one applies to a given string.
 
-- Twig `{{ '...'|trans }}` uses the Symfony translator, domain `messages`, loaded from `translations/messages.<locale>.php` (wired through `framework.translator.paths`).
-- PHP `$this->translator->trans('...')` in presenters and forms uses the Thelia `Translator`, domain `core`, loaded by a `kernel.request` listener.
+- Twig `{{ '...'|trans }}` uses the Symfony translator. The theme's catalogue is the `backoffice` domain, `translations/backoffice.<locale>.php`. On `/admin`, a lookup without a domain (or in `messages`) reads `backoffice` first, so templates name no domain.
+- PHP `$this->translator->trans('...')` in presenters and forms uses the Thelia `Translator`, domain `core`. On `/admin`, a `kernel.request` listener feeds it the same `backoffice` files.
 
-Both have to be populated to cover every string on a screen.
+One file per locale therefore covers both. Outside `/admin` (a command, an e-mail, the front) nothing falls back to that catalogue: name the `backoffice` domain. A project that rewords the back office puts its keys in `translations/backoffice.<locale>.*`; the ones left in `messages.<locale>.*` lose to the theme's.
 
-You get the second one by default, and not by choice: the core aliases `Symfony\Contracts\Translation\TranslatorInterface` to `Thelia\Core\Translation\Translator`, so a constructor that type-hints the interface is wired to Thelia's translator whatever the surrounding code looks like. That translator never loaded `translations/messages.<locale>.php`, so a key defined for the templates comes back unchanged from PHP. When a service needs the same catalog the templates use, ask for the Symfony translator explicitly:
+The wording a merchant changes in the translations screen is stored in `local/I18n/symfony/<domain>.<locale>.yaml` and wins over every catalogue. When a label does not match the theme's file, look there. The directory is not versioned: keep it across deployments and share it between servers.
+
+You get the second one by default, and not by choice: the core aliases `Symfony\Contracts\Translation\TranslatorInterface` to `Thelia\Core\Translation\Translator`, so a constructor that type-hints the interface is wired to Thelia's translator whatever the surrounding code looks like. That translator never loads the project's own `translations/` files, nor the theme's outside `/admin`, so a key defined there comes back unchanged from PHP. When a service needs the same catalog the templates use, ask for the Symfony translator explicitly:
 
 ```php
 public function __construct(
@@ -97,10 +99,9 @@ Pitfalls:
 
 ### Module hooks in the back-office
 
-A module hook template rendered in the admin has its `|trans` resolved by the Symfony translator, which has no module domains, so module labels show in English. Two ways to fix it:
+The theme decorates the Symfony translator (`Translation\ModuleAwareTranslator`): on `/admin`, a `|trans` that names a module domain is answered by the Thelia `Translator`, which holds the module catalogues. A hook template therefore names its domain, `{{ 'Label'|trans({}, 'mymodule') }}`. Without a domain it searches the theme's catalogue and prints the key.
 
-- In the module, translate in PHP with the Thelia `Translator` and pass finished strings to the template.
-- Project-wide, a `#[AsDecorator('translator')]` decorator (a module-aware translator) delegates non-standard domains to the Thelia `Translator` on `/admin`. That fixes every module hook's `|trans` without touching each module.
+The decorator only acts on `/admin`. A template the module also renders elsewhere (front, e-mail) gets its strings translated in PHP and passed in.
 
 ## Hooks
 
@@ -119,7 +120,9 @@ Hook dispatch isolates each listener, so one listener that throws does not take 
 
 ## CSRF
 
-`Thelia\Tools\TokenProvider` produces a stable token per session: it reads the token from the session in its constructor and generates one only if it is absent. Do not refresh the token after a page has rendered tokenized links, or those links stop matching. The action that validates a token reads `_token` from the query string, so a form that posts `_token` in the body must be read body-first, then query.
+`Thelia\Tools\TokenProvider` produces a stable token per session: it reads the one of the session and generates one only if it is absent. The token travels in the `_token` field of the body or in the `X-CSRF-Token` header, never in the URL: a token in the query string is refused, with a 403 for a toggle or a position change and a 400 for a deletion.
+
+In a controller, call `checkRequestToken($request)`, which reads the body then the header and throws `TokenAuthenticationException`. A module that still builds `?_token=` links replaces each one with a form that posts, or a `fetch` that sends the header. While it is being ported, the project can set `thelia.token.accept_query_string: true` under `parameters` in `config/services.yaml`: the URL is accepted again, with a deprecation.
 
 Diagnosis: if every `_token` in the DOM is consistent but a click still fails, the session changed between render and click.
 
@@ -134,6 +137,7 @@ Diagnosis: if every `_token` in the DOM is consistent but a click still fails, t
 
 - Selection dropdowns (category, brand, parent) use the UI interface locale, `$request->getLocale()`. Only the content being edited (title, description) follows the edit locale. A front-office preview link uses the edit locale.
 - Twig removed the `{% for x in y if cond %}` form. Use `y|filter(x => cond)`.
+- The product sheet edits every product, with or without combinations, in the grid of the combinations. Its fields are named by the id of the combination (`price[12]`, `quantity[12]`): an overridden sheet that posts `price[]` is not saved. The hooks `product.details-pricing-form`, `product.details-details-form` and `product.details-promotion-form` render once per combination, in its unfolded line, with the id in `pse`: scope the ids and the scripts of a module block by it.
 - The order edit page honours only `?tab=shipments`; any other `tab` value opens the cart tab, and the theme reads no URL fragment: a redirect cannot land on a module's tab of that page without a script of its own.
 
 ## JavaScript
@@ -159,8 +163,10 @@ When the legacy Smarty bundle and the Twig bundle both register a route under th
 
 ## Hooks: more rules
 
+- `order-edit.delivery-module-bottom` calls every module that listens to it, on every order. A carrier compares the `module_id` argument with its own id before it prints anything.
+- `main.top-menu-pricing` adds a link to the Prices and promotions section of the menu, as `main.top-menu-tools` does for the tools.
 - `hook_cards(name|[names], params)` wraps each module's contribution to a hook point in its own titled card. Use it where several modules stack on one point; never on JavaScript, menu or tab-content hooks.
-- A module configuration page registers through the module-configuration hook point and is gated by a capability check; the module must be reactivated after the hook class is added, or it never registers.
+- A module configuration page registers through the module-configuration hook point and is gated by a capability check: the profile needs `admin.module` and, in the Modules tab of the profile, the access on that module, or the screen and the admin API answer 403; the module must be reactivated after the hook class is added, or it never registers.
 - With both admin bundles active, a mutable "current parser" static can be overwritten by whichever bundle renders first; a later Twig hook fragment then resolves through the Smarty parser and renders empty. Prefer a Twig-only admin for any rendering diagnosis.
 - A new `|trans` key needs its translation in the same commit. A missing key falls back to the raw key with no error.
 - `safe_hook()` swallows the errors of its listeners (it isolates each listener, so one faulty module, for instance one whose Propel models were never generated, only loses its own fragment). An empty zone with no error on screen means a listener failed: read `var/log`, then switch the call to `hook()` once the module is ported.

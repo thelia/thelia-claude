@@ -345,7 +345,7 @@ When working on a module, these patterns are more modern but not yet standard Th
 - `BaseAction`, `TheliaEvents` - listeners and event constants
 - `BaseForm`, `FirewallForm`, `BruteforceForm`, `TheliaFormFactory`, `TheliaFormValidator`
 - `SecurityContext`, `AccessManager`, `AdminResources` - Thelia security (NOT SF Security); `isGranted` combines resources in AND
-- `Tools\TokenProvider` - CSRF for GET links/actions (`assignToken()` stable per session, `checkToken()`, `refreshToken()`)
+- `Tools\TokenProvider` - CSRF for actions outside a form (`assignToken()` stable per session, `checkRequestToken()` reads the `_token` body field or the `X-CSRF-Token` header, never the URL)
 - `Thelia\Core\Translation\Translator` - alias of `TranslatorInterface`, default domain `core`, fallback = raw key; distinct from Symfony `translator` (Twig `|trans`, domain `messages`)
 - `Lang::getDefaultLanguage()` - store default language (not equal to `$request->getLocale()`)
 - `BaseHook` / `BaseHookInterface` / `getSubscribedHooks()` - back-office hooks auto-tagged

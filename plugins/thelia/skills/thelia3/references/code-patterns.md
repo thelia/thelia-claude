@@ -317,6 +317,8 @@ final class AccountController extends BaseFrontController
 }
 ```
 
+An invokable controller (`__invoke()`) that extends `BaseAdminController` needs a signed-in administrator like any other. A route open to visitors sets the default `'not-logged' => '1'`.
+
 Admin: `extends BaseAdminController`, uses `checkAuth([], [], AccessManager::VIEW)`.
 
 ```php
@@ -589,15 +591,15 @@ final class WishlistRepositoryTest extends IntegrationTestCase
 
 ## 10. CSRF tokens (`TokenProvider`) and SSR fragments
 
-### CSRF tokens for GET links/actions
+### CSRF tokens outside a form
 
-Beyond the auto CSRF from `BaseForm` and `#[LiveAction]`, GET tokenized links/actions go through `Thelia\Tools\TokenProvider`:
+Beyond the auto CSRF from `BaseForm` and `#[LiveAction]`, an action button or a script goes through `Thelia\Tools\TokenProvider`. The action is a `POST` (or `DELETE`), never a GET link:
 
-- `assignToken()` returns a token **stable per session**: it reads the existing token from session in the service constructor (`assignTokenFromSession()`) and only generates a new one (stored in session) **if absent**. All links and forms on the same page share the same token - no need to generate one per link.
-- `checkToken($value)` re-reads the session and compares; throws `TokenAuthenticationException('Tried to validate an invalid token')` on mismatch.
-- `refreshToken()` forces regeneration (resets to `null` then `assignToken()`). **Avoid** while a page has already rendered tokenized links: their token would become invalid.
+- `assignToken()` returns a token **stable per session**: it reads the token of the session and only generates a new one (stored in session) **if absent**. All buttons and forms on the same page share the same token - no need to generate one per button.
+- `checkRequestToken($request)` reads the `_token` body field, then the `X-CSRF-Token` header, and throws `TokenAuthenticationException` on a missing or wrong token. A token that only travels in the URL is refused: it would leak through access logs and the `Referer` header.
+- `checkToken($value)` compares a value you read yourself, and refuses it the same way when it came from the query string.
 
-Diagnosing "Tried to validate an invalid token": if `_token` values in the DOM are consistent but the click fails, the session changed between render and click - look for a request (often AJAX) that regenerated the token.
+Diagnosing "Tried to validate an invalid token": if `_token` values in the DOM are consistent but the click fails, the session changed between render and click - look for a login, a logout or a request (often AJAX) that replaced the session. "Tried to validate a token sent in the URL" means the link or the script still uses `?_token=`.
 
 ### SSR fragments via `render(controller(...))`
 
