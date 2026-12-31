@@ -26,6 +26,6 @@ How the core shares public pages (`shared_cache_mode`, `SharedCacheContributorIn
 
 ## Always true
 
-- Thelia starts a session on every request, so every anonymous visit, bots included, costs a session file.
+- A visitor who only reads pages gets no session: it opens on the first write (cart, login, a form token kept in the session). A module that writes to the session on every page gives each visit, bots included, a session file and a private page.
 - Every request that reaches PHP boots the whole kernel. A missing static file, an asset served by a route or a refresh of an expensive component each pay that price.
 - Anything the proxy can keep must not carry a cookie, a `Vary: User-Agent` or a session-dependent block.

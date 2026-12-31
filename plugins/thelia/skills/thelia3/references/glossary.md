@@ -88,7 +88,7 @@
 | `FlexyBundle\Components\` | PSR-4 root on the theme's `components/`; TwigComponent `name_prefix` is empty |
 | `flexy_form_themes` | Twig global listing the Flexy form theme; opt in with `{% form_theme form with flexy_form_themes only %}` |
 | `ViewController` | Theme-owned front catch-all `/{_view}`, route `flexy_view`, delegates to `DefaultController::noAction()` |
-| `ComponentContextExtension` | Supplies `provide()` / `inject()` on PHP 8.3, where ux-twig-component resolves to 2.x |
+| `ComponentContextExtension` | Supplies `provide()` / `inject()`, which ux-twig-component 2.x lacks |
 | `config/views.yaml` | Theme file declaring internal views (root templates that are not pages) |
 | `InternalViewsDeclaration` | Reads `config/views.yaml`; `ViewRenderer` 404s a request naming an internal view |
 | `importmap.php` | AssetMapper entrypoints and vendor packages (replaces Webpack Encore) |
