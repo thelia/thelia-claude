@@ -190,7 +190,7 @@ final class MyModule extends BaseModule
 ### 3.4 Events and back-office extensions
 - Listeners: `EventSubscriberInterface` (dominant in core) or `#[AsEventListener]` (to adopt when appropriate).
 - Back-office hooks: `extends BaseHook` + `getSubscribedHooks()` -> **AUTO-tagged, NO `<hooks>` declaration required**.
-- Front theme hooks: implement `ThemeHookInterface` -> AUTO-tagged `thelia.theme_hook`; the theme declares its points with `theme_hook('page.zone.position')` (Flexy: 20 points, primary use SEO/analytics). Pure code, no DB, no admin. Flexy renders only `ThemeHookInterface` services: a `BaseHook` is never shown in the front.
+- Front theme hooks: implement `ThemeHookInterface` -> AUTO-tagged `thelia.theme_hook`; the theme declares its points with `theme_hook('page.zone.position')` (primary use SEO/analytics). Pure code, no DB, no admin. Flexy renders only `ThemeHookInterface` services: a `BaseHook` is never shown in the front.
 - Legacy loops: `extends BaseLoop` -> AUTO-tagged, snake_case auto. `BaseLoop` is `@deprecated` - prefer API Resources.
 - Back-office hook templates are Twig in the default-twig theme. See the `thelia3-backoffice-twig` skill for back-office theming, hooks, i18n, and forms.
 - Details: [references/hooks.md](references/hooks.md)

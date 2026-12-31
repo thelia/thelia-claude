@@ -241,7 +241,7 @@
 | `TheliaEvents::CART_SET_DELIVERY_MODULE` / `CART_SET_PAYMENT_MODULE` | Carrier / payment selection |
 | `TheliaEvents::ORDER_PAY` / `ORDER_BEFORE_PAYMENT` | Payment |
 | `TheliaEvents::ORDER_UPDATE_STATUS` / `ORDER_SEND_CONFIRMATION_EMAIL` | Order cycle |
-| `TheliaEvents::ORDER_BEFORE_CREATE` / `ORDER_AFTER_CREATE` | Order creation |
+| `TheliaEvents::ORDER_PRODUCT_BEFORE_CREATE` / `ORDER_PRODUCT_AFTER_CREATE` | Each line of an order being created |
 | `TheliaEvents::CUSTOMER_CREATEACCOUNT` / `CUSTOMER_LOGIN` / `CUSTOMER_LOGOUT` | Customer lifecycle |
 | `TheliaEvents::PRODUCT_CREATE` / `PRODUCT_UPDATE` | Catalog CRUD |
 | `TheliaEvents::FORM_AFTER_BUILD` / `FORM_BEFORE_BUILD` | Form extension |

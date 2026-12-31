@@ -331,27 +331,30 @@ Back-office template (Twig): `templates/backOffice/default-twig/mypayment/config
 | `OrderPostage::setAmountTax(0.0)` but real VAT | calculate VAT via `TaxEngine` |
 | `manageStockOnCreation()` confused with status | `manageStockOnCreation()` = decrements stock on order creation, distinct from paid status |
 | Modules ordered arbitrarily | `Module::getPosition()` configured in BO |
-| `TheliaEvents::ORDER_BEFORE_CREATE` not found | **does NOT exist** - use `ORDER_BEFORE_PAYMENT` (line 265 of TheliaEvents) to intercept the order cycle, OR `ORDER_PRODUCT_BEFORE_CREATE` (line 275) for OrderProduct |
+| `TheliaEvents::ORDER_BEFORE_CREATE` not found | **does NOT exist** - use `ORDER_PAY` above priority 128 to act before the order is written, `ORDER_BEFORE_PAYMENT` once it is, or `ORDER_PRODUCT_BEFORE_CREATE` for each line |
 | `buildOrderPostage()` not found in `AbstractDeliveryModule` | helper ONLY in `AbstractDeliveryModuleWithState` (see WithState variant section) |
 | `Country::getAreaId()` used in a delivery module | deprecated - prefer custom mapping table |
 | `Request` injected in listener/hook constructor | `getMainRequest()` binding = `null` in CLI/warmup - inject `RequestStack` and call `getMainRequest()` at usage time |
 | `Tests/` not excluded in `configureServices()` | autoloader scans everything - `->exclude([__DIR__.'/Tests/*', __DIR__.'/I18n/*', __DIR__.'/Config/**/*.php', __DIR__.'/MyModule.php'])` |
 
-### Order cycle events - real names (`core/lib/Thelia/Core/Event/TheliaEvents.php:256-276`)
+### Order cycle events - real names (`core/lib/Thelia/Core/Event/TheliaEvents.php`)
 
 | Constant | Value | When triggered |
 |---|---|---|
-| `ORDER_BEFORE_PAYMENT` | `'action.order.beforePayment'` | Before `pay()` of the payment module (interception possible - exception blocks) |
-| `ORDER_PAY` | `'action.order.pay'` | Call to `pay()` of the payment module |
-| `ORDER_AFTER_PAYMENT` | `'action.order.afterPayment'` | After `pay()` returns |
-| `ORDER_UPDATE_STATUS` | `'action.order.update_status'` | Status change (paid, processing, sent, cancel) |
-| `ORDER_PRODUCT_BEFORE_CREATE` | `'action.order_product.beforeCreate'` | Before OrderProduct insert |
-| `ORDER_PRODUCT_AFTER_CREATE` | `'action.order_product.afterCreate'` | After OrderProduct insert |
-| `ORDER_AFTER_CREATE` | `'action.order.afterCreate'` | After `Order::save()` |
+| `ORDER_BEFORE_PAYMENT` | `'action.order.beforePayment'` | Order committed, before `pay()` of the payment module |
+| `ORDER_PAY` | `'action.order.pay'` | Places the order (the core listener creates it at priority 128), then calls `pay()` |
+| `ORDER_UPDATE_STATUS` | `'action.order.updateStatus'` | Status change (paid, processing, sent, cancel) |
+| `ORDER_PRODUCT_BEFORE_CREATE` | `'action.orderProduct.beforeCreate'` | Before OrderProduct insert |
+| `ORDER_PRODUCT_AFTER_CREATE` | `'action.orderProduct.afterCreate'` | After OrderProduct insert |
+| `ORDER_PAYMENT_TRANSACTION_RECORDED` | `'action.order.paymentTransactionRecorded'` | A line of the payment journal was written, settled or announced again (`isReplay()`) |
+| `ORDER_REFUNDED` | `'action.order.refunded'` | Money was given back, through the provider or recorded by hand |
 | `ORDER_SET_DELIVERY_MODULE` | - | Carrier selection in cart |
 | `ORDER_SET_PAYMENT_MODULE` | - | Payment selection in cart |
 
-**ORDER_BEFORE_CREATE does NOT exist**. To intercept before creation: use `ORDER_BEFORE_PAYMENT` (the last point BEFORE persistence).
+**`ORDER_BEFORE_CREATE`, `ORDER_AFTER_CREATE` and `ORDER_AFTER_PAYMENT` do NOT exist.** `ORDER_BEFORE_PAYMENT` is sent once the order is committed and before the payment module is called: throwing there leaves an unpaid order behind. To refuse before anything is written, listen to `ORDER_PAY` above priority 128 and throw a checkout exception.
+
+| More traps | Fix |
+|---|---|
 | 500 on a status change in a module that injected `ParserInterface` for its e-mail | the service is `ParserFallback`, whose every method throws. Pass the variables as message parameters to `MailerFactory::sendEmailToCustomer($code, $customer, $params)` and ship Twig templates in the e-mail theme |
 | Failure to send hidden in tests | `sendEmailToCustomer()` / `sendEmailMessage()` catch `EmailNotSentException` and log it; call the `...OrFail()` variant where the failure matters |
 | A refusal at order placement shows a 500 | throw `Thelia\Domain\Checkout\Exception\InvalidPaymentException`, `CheckoutException` or `Thelia\Domain\Order\Exception\StockShortageException` (or a subclass): the checkout catches these, not a module's own exception |
