@@ -197,6 +197,8 @@
 | `AbstractPaymentModule` | Payment base |
 | `PaymentModuleInterface` | Contract (`pay`, `isValidPayment`, `manageStockOnCreation`) |
 | `PAYMENT_MODULE_TYPE = 3` | Module type constant |
+| `PaymentModuleWithRefundInterface` / `PaymentOperationResult` | Refund through the provider, and what the module answers |
+| `PaymentRefundService` / `PaymentTransactionRecorder` | Starts a refund / the only writer of the payment journal |
 | `AbstractDeliveryModule` | Delivery base |
 | `AbstractDeliveryModuleWithState` | Variant with states/regions |
 | `DeliveryModuleInterface` | Contract (`getPostage`, `isValidDelivery`, `handleVirtualProductDelivery`) |
@@ -212,6 +214,8 @@
 | `Tools\TokenProvider` | CSRF for actions outside a form: `assignToken()` (stable per session), `checkRequestToken()` (body field `_token` or header `X-CSRF-Token`, never the URL) |
 | `BaseAdminController::checkAuth()` | Admin guard pattern |
 | `Lexik JWT 3.2` | Token-based API auth - `JWT_TOKEN_TTL` (default 3600s) + refresh flow `/api/{front,admin}/token/refresh` (`JWT_REFRESH_TOKEN_TTL` default 30 days) |
+| `BaseModule::getSecretConfigNames()` | Settings of a module encrypted in the database with `THELIA_ENCRYPTION_KEY` |
+| `CustomerPassword` / `CustomerPasswordRule` | Constraint and rule of every customer password |
 | `RefreshTokenService` | Cache-backed single-use refresh token storage (admin/customer scoped) |
 | `access_control` | Injected by Reflection on `extensionConfigs` (`TheliaKernel:107-115`) |
 | `security:` ExpressionLanguage | On `#[ApiResource]` operation |

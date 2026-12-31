@@ -73,6 +73,11 @@ The live branch of `thelia/thelia`, `thelia/docs` and the `thelia-templates/*` r
 | Customer login/logout | `CustomerFacade::login()` / `logout()` | front-office.md |
 | CLI command | `#[AsCommand]` + `extends ContainerAwareCommand` | code-patterns.md |
 | Payment module | `extends AbstractPaymentModule` + `pay(Order)` + `isValidPayment()` | payment-delivery.md |
+| Refund through the provider | implement `PaymentModuleWithRefundInterface` (`supportsRefund()`, `refund()`) | payment-delivery.md |
+| Store an API key or a password | name it in `BaseModule::getSecretConfigNames()`, read it with `getConfigValue()` | modules.md |
+| Search the catalogue, or plug a search engine | `SearchService`; implement `SearchEngineInterface` (auto-tagged) | code-patterns.md §12 |
+| Run a recurring task | `#[AsCronTask(..., schedule: 'thelia')]` on a command | code-patterns.md §8 |
+| Ask for a customer password | `Thelia\Domain\Customer\Validator\CustomerPassword` constraint | code-patterns.md §2 |
 | Delivery module | `extends AbstractDeliveryModule` + `getPostage(Country)` | payment-delivery.md |
 | Test a service | `extends IntegrationTestCase` + `createFixtureFactory()` | testing.md |
 | Test an Action listener | `extends ActionIntegrationTestCase` + `dispatch()` | testing.md |
