@@ -5,15 +5,15 @@ description: "Porting a Thelia 2 module to Thelia 3: directory and namespace lay
 
 # Thelia 2 to Thelia 3: Module Migration Guide
 
-> Covers porting a T2 module to T3 (Symfony 7.4 LTS, API Platform 4.3, PHP 8.3 or later) and modernizing an older T3 module that predates auto-registration.
+> Covers porting a T2 module to T3 (Symfony 7.4 LTS, API Platform 4.4, PHP 8.3 or later) and modernizing an older T3 module that predates auto-registration.
 
 ## 1. Breaking changes at a glance
 
 | Aspect | Thelia 2 | Thelia 3 | Impact |
 |---|---|---|---|
-| PHP | 8.0 - 8.2 | **8.3 or 8.4** | strict_types, modern types |
+| PHP | 8.0 - 8.2 | **8.3 to 8.5** | strict_types, modern types |
 | Symfony | 6.0 - 6.3 | **7.4 LTS** | PHP 8 attributes, MapRequestPayload, Voters |
-| API | API Platform 3.x | **4.3 standalone** | Propel-based resources, addons |
+| API | API Platform 3.x | **4.4 standalone** | Propel-based resources, addons |
 | Front templates | Smarty `.html` | **Twig `.html.twig`** (Flexy) | Full template rewrite |
 | Front data | `{loop}` Smarty | `resources('/api/front/...')` | Internal API Platform call |
 | Front interactivity | Hooks + manual JS | **LiveComponents + Stimulus** | Reactive components |
@@ -274,7 +274,7 @@ Rules:
 
 Modules that relied on `thelia/open-api-module` (controllers extending `BaseAdminOpenApiController`, models extending `BaseApiModel`, endpoints under `/open_api/*`) need a full replacement. The module was a pre-bridge shim before native API Platform support landed.
 
-### 10.1 Target: native AP 4.3 resources
+### 10.1 Target: native API Platform resources
 
 After migration:
 - One or more `Api/Resource/*` classes with `/api/admin/*` and `/api/front/*` operations.

@@ -1,6 +1,6 @@
-# API Platform 4.3 and DataAccessService - Thelia 3
+# API Platform 4.4 and DataAccessService - Thelia 3
 
-> AP 4.3 standalone (`api-platform/symfony`), custom Propel bridge. All routes prefixed `/api` via `config/routes.yaml:12`. Lexik JWT 3.2.
+> AP 4.4 standalone (`api-platform/symfony`), custom Propel bridge. All routes prefixed `/api` via `config/routes.yaml:12`. Lexik JWT 3.2.
 
 ## 1. `PropelResourceInterface` + `PropelResourceTrait`
 

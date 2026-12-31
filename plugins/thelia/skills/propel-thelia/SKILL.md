@@ -29,8 +29,7 @@ Thelia 3 uses **Propel 2** (ActiveRecord ORM, not Doctrine). It is a maintained 
 ## The Thelia Fork
 
 Repo: `https://github.com/thelia/Propel2.git`, branch `thelia3.0`
-Composer package: `thelia/propel` (`dev-thelia3.0`)
-0 commits behind upstream.
+Composer package: `thelia/propel`, installed from its tagged releases (`^1.0`)
 
 ### The 4 waves of changes
 

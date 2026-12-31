@@ -23,7 +23,7 @@ Reusable validation protocol for a clean Thelia 3 installation. Run it after any
 
 Thelia 3 ships as tagged releases; there is no development branch to install from. Test 1 clones the development repository, whose live branch is `main`. Test 2 installs the published packages. Since 3.0.0 every package has a stable release: plain `composer create-project` works, with no `--stability` flag and no `"minimum-stability"` tweak in the project's `composer.json`.
 
-Current tags: `3.0.0` for `thelia/thelia`, `thelia/core` and `thelia/setup`; `3.0.1` for `thelia/thelia-project`. Each template moves on its own track: Flexy `1.0.3`, default-twig back-office `1.0.2`, PDF, email and legacy back `1.0.0`. The skeleton and the templates are versioned independently of the core, so do not expect the numbers to line up.
+The skeleton and the templates are versioned independently of the core, so do not expect the numbers to line up: a 3.5 core goes with a 2.x back-office theme and 1.x front, email and PDF themes. Read the current tags with `composer show --all <package>`.
 
 ### Trap: a missing GitHub token fails the install far from its cause
 
@@ -121,7 +121,7 @@ ddev exec php bin/console debug:container --deprecations | head -3
 
 - [ ] Install completes with zero errors
 - [ ] 4x "Theme ready !" in install output
-- [ ] Front-office assets built by `bin/install`; back-office assets built manually
+- [ ] Front-office and back-office assets built by `bin/install`
 - [ ] Home page returns more than 50 KB with demo products and images
 - [ ] Admin login page is accessible
 - [ ] Symfony 7.4.x reported
@@ -147,7 +147,7 @@ rm -rf "$WORKSPACE/$PROJECT"
 # 2. Create the project from the tagged release
 cd "$WORKSPACE"
 composer create-project thelia/thelia-project $PROJECT
-# Equivalent, pinned: composer create-project thelia/thelia-project:3.0.1 $PROJECT
+# Equivalent, pinned: composer create-project thelia/thelia-project:<tag> $PROJECT
 cd $PROJECT
 
 # 3. Configure DDEV (MariaDB version can vary by host)
@@ -186,7 +186,7 @@ ddev exec php -r 'require "vendor/autoload.php"; echo Symfony\Component\HttpKern
 - `bootstrap.php` must NOT load `vendor/autoload.php` (doing so disables the Symfony Runtime via its `require_once` guard).
 - `public/index.php` must load `bootstrap.php` first, then `vendor/autoload_runtime.php`.
 - `bin/console` passes through `vendor/thelia/core/Thelia`, not the standard Symfony pattern.
-- The generated `composer.json` requires `thelia/thelia-skeleton: ^3.0` with `"minimum-stability": "stable"`; the skeleton package carries the real constraints (`^3.0` for `thelia/core`, `^1.0` for the templates, the module's current major for `thelia/*-module`).
+- The generated `composer.json` requires `thelia/thelia-skeleton` with `"minimum-stability": "stable"`; the skeleton package carries the real constraints (core, templates, `thelia/*-module`).
 
 ---
 
@@ -234,6 +234,12 @@ live_component:
 **`bin/console` produces no output on thelia-project:** the `Thelia` wrapper swallows stdout. Use `php -r 'require "vendor/autoload.php"; ...'` for one-off version checks.
 
 **Two `bin/install` scripts:** `thelia/thelia` and `thelia/thelia-project` each ship their own `bin/install`. A fix to the install logic must land, and be tagged, in both repositories.
+
+**Reinstalling over a used database:** `bin/install` and `thelia:install` stop when the database holds customers or orders that are not demonstration data. A script that means to erase them passes `--erase-existing-data`.
+
+**Language of the shop:** the install creates an English shop unless it gets `--default_language=fr` (or another shipped language).
+
+**Generated secrets:** `bin/install` writes `APP_SECRET` and `THELIA_ENCRYPTION_KEY` to `.env.local` when nothing else gives them, and leaves the file readable by its owner only (mode 600). Run the install as the account that serves the shop, and keep the encryption key with the database backups: the secrets stored in the database cannot be read without it.
 
 **`--backoffice_theme=default` on a fresh install:** it leaves the admin on the legacy Smarty theme without a warning, and `sass:build` later fails with an unrelated message. Pass `--backoffice_theme=default-twig` explicitly.
 

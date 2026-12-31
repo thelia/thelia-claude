@@ -5,7 +5,7 @@ description: "Thelia 3 (Symfony 7.4, API Platform, Propel, Flexy Twig front, def
 
 # Thelia 3 - Module Development Guide
 
-> Stack: Symfony 7.4 LTS, API Platform 4.3, PHP 8.3 or 8.4, Propel ORM. Front in Twig (Flexy, AssetMapper, Tailwind CLI), back-office in Twig via the default-twig theme. Email and PDF templates are Twig too. No Doctrine, no Messenger, no Mercure; Turbo ships with Flexy but Drive is off by default.
+> Stack: Symfony 7.4 LTS, API Platform 4.4, PHP 8.3 to 8.5, Propel ORM. Front in Twig (Flexy, AssetMapper, Tailwind CLI), back-office in Twig via the default-twig theme. Email and PDF templates are Twig too. No Doctrine ORM, no Mercure; Messenger carries mails, webhooks, exports, imports and search indexing; Turbo ships with Flexy but Drive is off by default.
 
 ## 0. Install and version constraints
 
@@ -19,13 +19,16 @@ Constraints for an existing project:
 
 | Package | Constraint |
 |---|---|
-| `thelia/core` | `^3.0` |
-| Templates (`thelia/flexy`, back-office, email, PDF) | `^1.0` |
+| `thelia/core` | `^3.5` |
+| `thelia/backoffice-default-twig-template` | `^2.0` (the 1.x theme does not work on a 3.5 core) |
+| `thelia/flexy`, `thelia/email-default-template`, `thelia/pdf-default-template` | `^1.0` |
 | `thelia/*-module` | the module's current major |
 
 No `--stability` flag and no `"minimum-stability"` tweak are needed anymore; a project upgrading from a beta should remove its `"minimum-stability": "beta"` line.
 
-Check the current tags of `thelia/core` and of each template before pinning a constraint; templates move on their own tracks. PHP 8.3 and 8.4 are both supported.
+Check the current tags of `thelia/core` and of each template before pinning a constraint; templates move on their own tracks. Update the core and the four templates in the same `composer update`. Thelia 3.5 is the last minor that runs on PHP 8.3; the next one needs PHP 8.4.
+
+**An update that stays on the previous minor.** When the project's own `composer.json` still asks for an older major of a package the skeleton raised (the back-office theme, a payment module), `composer update` keeps the whole shop on the previous minor and reports no error. Check with `composer show thelia/core`, and find the package that blocks with `composer why-not thelia/thelia-skeleton <version> --locked`. To stay on a minor on purpose, pin the core (`"thelia/core": "~3.4.0"`): the skeleton's own constraint accepts any later 3.x core.
 
 **When a fix you need is not released yet**, require the development branch of `thelia/core`, `thelia/config` and `thelia/setup` together (`dev-main`), and of the templates concerned, directly in the project's `composer.json`, with `"minimum-stability": "dev"` and `"prefer-stable": true`. `thelia/core` on `dev-main` carries the alias of the upcoming minor (`3.y.x-dev`), which sorts above every release of that minor: a module that declares `conflict: thelia/core <3.y.0` installs anyway, so pin the exact version of a module you bump during that time. Its constraint on `thelia/setup` and `thelia/config` also accepts tagged releases, so `prefer-stable` keeps a tagged `thelia/setup`: name all three explicitly in `dev-main`. While `thelia/setup` comes from a branch, the update script of the next version keeps growing after your database passed it, and `setup/update.php` only compares version numbers: replay that script at each deployment (scripts are re-runnable). Moving to the published tag of that same version needs one more replay: the database already carries the version number, and the published script holds the blocks merged since your last one (a front in 500 on a missing column otherwise). Replay it once, then drop the replay. Production goes on tags only: write down the tags you wait for and check them before going live.
 
@@ -167,7 +170,7 @@ final class MyModule extends BaseModule
 - Single source of truth at boot: `ModuleQuery::getActivated()`. A module present on the filesystem but absent from the DB is invisible.
 - Details: [references/modules.md](references/modules.md)
 
-### 3.2 API Platform 4.3 and DataAccessService
+### 3.2 API Platform 4.4 and DataAccessService
 - Resource = implements `PropelResourceInterface` + use `PropelResourceTrait` (or `extends AbstractTranslatableResource` for i18n).
 - Extend a native resource without forking = `ResourceAddonInterface` + `ResourceAddonTrait`.
 - Filters = `#[ApiFilter]` with Thelia classes (NOT native AP `QueryParameter`, which couples to Doctrine).
@@ -225,7 +228,7 @@ final class MyModule extends BaseModule
 | `BaseLoop` extends | `@deprecated` | API Resources (`PropelResourceInterface`) |
 | `extends BaseFrontController` in LiveComponent | service locator anti-pattern | explicit constructor injection |
 | `final readonly` on Thelia controllers | incompatible with `#[Required]` setters in `BaseController` | follow hierarchy without `readonly` (ok for services and DTOs) |
-| `OpenApi @OA\Schema` annotations | T2 residual | API Platform 4.3 attributes (`#[ApiResource]`) |
+| `OpenApi @OA\Schema` annotations | T2 residual | API Platform attributes (`#[ApiResource]`) |
 | `BaseApiModel` | T2 residual | `PropelResourceInterface` + `PropelResourceTrait` |
 | `setRequest()` setter in services | service locator | constructor injection |
 | `#[Required]` setter for a dependency of a `BaseHook` | left unwired by autowiring, `render()` throws, hook isolation swallows it, blank output | constructor injection forwarding the parent arguments |
@@ -355,7 +358,7 @@ When working on a module, these patterns are more modern but not yet standard Th
 ## Deep-dive references
 
 - [references/modules.md](references/modules.md) - Skeleton, configureServices, lifecycle, Propel persistence, i18n, Composer distribution, module CI and releases
-- [references/api-integration.md](references/api-integration.md) - AP 4.3, resources, addons, filters, security, DAS, providers/processors
+- [references/api-integration.md](references/api-integration.md) - AP 4.4, resources, addons, filters, security, DAS, providers/processors
 - [references/front-office.md](references/front-office.md) - Flexy, LiveComponents, TwigComponents, Stimulus, facades, assets, template overrides
 - [references/hooks.md](references/hooks.md) - Thelia events, listeners, back-office hooks auto-tagged, front theme hooks (`theme_hook()`), loops auto-tagged
 - [references/code-patterns.md](references/code-patterns.md) - Forms (BaseForm + API DTO), `#[AsCommand]` commands, services
