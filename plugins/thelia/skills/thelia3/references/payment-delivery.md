@@ -139,8 +139,8 @@ VALUES (@max, 'mymodule_payment_confirmation', 0,
         'mymodule_payment_confirmation.html.twig',
         NOW(), NOW());
 INSERT INTO `message_i18n` (`id`, `locale`, `title`, `subject`, `text_message`, `html_message`)
-VALUES (@max, 'fr_FR', 'Confirmation paiement', 'Paiement recu commande {$order_ref}', '', ''),
-       (@max, 'en_US', 'Payment confirmation', 'Payment received for order {$order_ref}', '', '');
+VALUES (@max, 'fr_FR', 'Confirmation paiement', 'Paiement recu commande {{ order_ref }}', '', ''),
+       (@max, 'en_US', 'Payment confirmation', 'Payment received for order {{ order_ref }}', '', '');
 ```
 
 2. `postActivation()` - MUST insert the SQL even after the first pass (the message seed is independent of the `is_initialized` flag since it may change between versions):
@@ -168,6 +168,8 @@ public function destroy(?ConnectionInterface $con = null, $deleteModuleData = fa
     parent::destroy($con, $deleteModuleData);
 }
 ```
+
+A subject or a body stored in `message_i18n` renders in a sandbox: plain variables and a short list of tags, filters and functions. A message that uses anything else is not sent. Run `php Thelia mail:check-messages` after seeding. The template files of a module or a theme are not concerned.
 
 The `.html.twig` / `.txt.twig` templates placed in `{module}/templates/email/default/` are automatically resolved by `TwigParser` (the kernel scans `TemplateDefinition::EMAIL` in `getStandardTemplatesSubdirsIterator()`). The `message` table row must point to them via `html_template_file_name` / `text_template_file_name`. A template of the same name in the email theme wins over the module's: prefix the names with the module (`<module>_<message>`), and fix the existing row with a SQL update script when you rename.
 
