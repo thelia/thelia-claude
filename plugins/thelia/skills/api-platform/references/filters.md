@@ -3,8 +3,8 @@
 ## Contents
 
 - QueryParameter (AP 4.2, recommended for new Doctrine projects)
-- `#[ApiFilter]` Declaration (legacy, AP 3.x / 4.x, deprecated in 5.0)
-  - Propel/Thelia (stays on AP 3.x bridge)
+- `#[ApiFilter]` Declaration (legacy, AP 3.x / 4.x, deprecated since 4.4)
+  - Propel/Thelia
   - Doctrine
 - SearchFilter Strategies
 - HTTP Query Examples
@@ -15,7 +15,7 @@
 
 ## QueryParameter (AP 4.2, recommended for new Doctrine projects)
 
-AP 4.2 introduces a new filter system based on `QueryParameter`, declared per operation. It gradually replaces `#[ApiFilter]` (deprecated in AP 5.0).
+AP 4.2 introduces a new filter system based on `QueryParameter`, declared per operation. It gradually replaces `#[ApiFilter]` (deprecated since AP 4.4).
 
 ### Declaration
 
@@ -74,7 +74,7 @@ final class Product { }
 | Responsibility | Separated (filter / docs / validation) | Mixed in one annotation |
 | Filter constructor | New `FilterInterface` without dependencies | Old filters with dependencies |
 | Reusability across operations | Per-operation declaration (explicit) | Global on the resource |
-| Deprecation path | Stable API 4.2+ | Deprecated in AP 5.0 |
+| Deprecation path | Stable API 4.2+ | Deprecated since AP 4.4 |
 
 ### Simplified `FilterInterface` (AP 4.2)
 
@@ -110,11 +110,19 @@ new GetCollection(parameters: [
 ])
 ```
 
-## `#[ApiFilter]` Declaration (legacy, AP 3.x / 4.x, deprecated in 5.0)
+## `#[ApiFilter]` Declaration (legacy, AP 3.x / 4.x, deprecated since 4.4)
 
 ### Propel/Thelia
 
-The Propel bridge (Thelia 3) remains on AP 3.x compatibility mode. The AP 4.2 features (`QueryParameter`, ObjectMapper) do not apply to the Propel bridge. Continue using `#[ApiFilter]` below on Thelia 3.
+The Propel bridge (Thelia 3) reads both forms. Write new filters with `#[QueryParameter]` on the class, one attribute per public key, with the Thelia filter classes:
+
+```php
+#[QueryParameter(key: 'ref', filter: SearchFilter::class, property: 'ref')]
+#[QueryParameter(key: 'title', filter: SearchFilter::class, property: 'title', filterContext: 'word_start')]
+#[QueryParameter(key: 'order[position]', filter: OrderFilter::class, property: 'position')]
+```
+
+The legacy form below is still applied. Keep it only in a module that also supports a core before 3.5.
 
 ```php
 use ApiPlatform\Metadata\ApiFilter;

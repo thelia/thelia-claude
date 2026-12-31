@@ -1,6 +1,6 @@
 # API Platform: Propel/Thelia Resources (Complete Examples)
 
-> **Version note**: The Propel bridge (Thelia 3) remains on **AP 3.x compatibility mode**. The AP 4.2 features (ObjectMapper, JsonStreamer, Metadata Mutators, QueryParameter, Link Provider) **do not apply** to the Propel bridge. Continue using the patterns below: `#[ApiFilter]`, `PropelResourceInterface`, `ResourceAddonInterface`. Doctrine (standard Symfony) projects use the AP 4.2+ patterns documented in `doctrine-resources.md` and the main SKILL.md.
+> **Version note**: The core resources of Thelia 3 do not use ObjectMapper, JsonStreamer, Metadata Mutators or Link Provider. Use the patterns below: `PropelResourceInterface`, `ResourceAddonInterface`, and `#[QueryParameter]` with the Thelia filter classes. Doctrine (standard Symfony) projects use the AP 4.2+ patterns documented in `doctrine-resources.md` and the main SKILL.md.
 
 ## Contents
 

@@ -51,7 +51,7 @@ The live branch of `thelia/thelia`, `thelia/docs` and the `thelia-templates/*` r
 | Expose an API resource | `PropelResourceInterface` + `PropelResourceTrait` | api-integration.md |
 | Add i18n to a resource | `extends AbstractTranslatableResource` + `getI18nResourceClass()` | api-integration.md |
 | Extend a native resource | `ResourceAddonInterface` + `ResourceAddonTrait` (auto-tagged) | api-integration.md |
-| Filter an API collection | `#[ApiFilter]` with Thelia filter classes (`SearchFilter`, `OrderFilter`...) | api-integration.md |
+| Filter an API collection | `#[QueryParameter]` with Thelia filter classes (`SearchFilter`, `OrderFilter`...) | api-integration.md |
 | Secure an admin operation | path `/api/admin/*` (auto `ROLE_ADMIN`) + `security:` expression | api-integration.md |
 | Secure a front authenticated operation | path `/api/front/account/*` (auto `ROLE_CUSTOMER`) | api-integration.md |
 | Customize a query | `QueryCollectionExtensionInterface` (auto-tagged) | api-integration.md |
@@ -173,7 +173,7 @@ final class MyModule extends BaseModule
 ### 3.2 API Platform 4.4 and DataAccessService
 - Resource = implements `PropelResourceInterface` + use `PropelResourceTrait` (or `extends AbstractTranslatableResource` for i18n).
 - Extend a native resource without forking = `ResourceAddonInterface` + `ResourceAddonTrait`.
-- Filters = `#[ApiFilter]` with Thelia classes (NOT native AP `QueryParameter`, which couples to Doctrine).
+- Filters = `#[QueryParameter]` with the Thelia filter classes (never the Doctrine ones). `#[ApiFilter]` still works on the bridge, but API Platform 4.4 deprecates it.
 - DAS `resources()`: bypasses AP internally (but requires an active HTTP Request, NOT usable in CLI).
 - Admin/front operations separated via `uriTemplate: '/admin/...'` or `/front/...` + groups.
 - Details: [references/api-integration.md](references/api-integration.md)
@@ -328,7 +328,7 @@ When working on a module, these patterns are more modern but not yet standard Th
 - `PropelCollectionProvider` / `PropelItemProvider` / `PropelPersistProcessor` / `PropelRemoveProcessor` - built-in providers/processors
 - `EagerLoadingExtension` / `FilterExtension` / `ResourceAddonExtension` / `PaginationExtension` - Propel bridge extensions
 - `QueryCollectionExtensionInterface` / `QueryItemExtensionInterface` - custom query extensions
-- `SearchFilter` / `OrderFilter` / `BooleanFilter` / `RangeFilter` / `NotInFilter` / `DateFilter` - Thelia filters (`#[ApiFilter]`)
+- `SearchFilter` / `OrderFilter` / `BooleanFilter` / `RangeFilter` / `NotInFilter` / `DateFilter` - Thelia filters (`#[QueryParameter]`)
 - `#[Relation]` / `#[Column]` / `#[CompositeIdentifiers]` - Propel bridge attributes
 - `DataAccessService::resources()` / `AttributeAccessService::attribute*()` - internal AP bypass + contextual attributes
 - `FlexyBundle`; Twig namespaces `@Flexy` (components), `@FlexyForm` (form theme), `@{Module}Module`

@@ -180,7 +180,7 @@ public static function extendQuery(ModelCriteria $query, ?Operation $operation, 
 
 ## 5. Custom Thelia filters
 
-All in `core/lib/Thelia/Api/Bridge/Propel/Filter/`, inherit `AbstractFilter`. **Not** the AP 4.1+ `QueryParameter` (coupled to Doctrine).
+All in `core/lib/Thelia/Api/Bridge/Propel/Filter/`, inherit `AbstractFilter`. Never use the filters of `ApiPlatform\Doctrine\*` on a Propel resource.
 
 | Class | URL param | Options |
 |---|---|---|
@@ -192,14 +192,20 @@ All in `core/lib/Thelia/Api/Bridge/Propel/Filter/`, inherit `AbstractFilter`. **
 | `DateFilter` | `?prop[before\|after\|strictly_before\|strictly_after]=date` | `exclude_null` (default) / `include_null_*` |
 
 ```php
-use ApiPlatform\Metadata\ApiFilter;
+use ApiPlatform\Metadata\QueryParameter;
 use Thelia\Api\Bridge\Propel\Filter\{SearchFilter, OrderFilter, BooleanFilter};
 
-#[ApiFilter(filterClass: SearchFilter::class, properties: ['title' => SearchFilter::STRATEGY_PARTIAL])]
-#[ApiFilter(filterClass: OrderFilter::class, properties: ['position' => ['default_direction' => 'ASC']])]
-#[ApiFilter(filterClass: BooleanFilter::class, properties: ['visible'])]
+#[QueryParameter(key: 'id', filter: SearchFilter::class, property: 'id')]
+#[QueryParameter(key: 'id[]', filter: SearchFilter::class, property: 'id')]
+#[QueryParameter(key: 'title', filter: SearchFilter::class, property: 'title', filterContext: SearchFilter::STRATEGY_PARTIAL)]
+#[QueryParameter(key: 'order[position]', filter: OrderFilter::class, property: 'position')]
+#[QueryParameter(key: 'visible', filter: BooleanFilter::class, property: 'visible')]
 class Category extends AbstractTranslatableResource { /* ... */ }
 ```
+
+One attribute stands for one public key, exactly as the filter describes it: `id` and `id[]` for a search, `order[ref]` for a sort, `createdAt[before]` for a date. `property` names what it filters and `filterContext` carries the strategy. A key the filter does not describe throws an `InvalidArgumentException` when the metadata is built.
+
+`#[ApiFilter(filterClass: ..., properties: [...])]` is still applied by the bridge, so a module that uses it keeps working. API Platform 4.4 deprecates the attribute: write new filters with `#[QueryParameter]`. A module that also supports a core before 3.5 keeps `#[ApiFilter]`, the only form that bridge reads.
 
 i18n property: `SearchFilter` detects it automatically via `TranslatableResourceInterface` (`AbstractFilter.php:139`), alias `{table}_lang_{locale}.{property}`.
 

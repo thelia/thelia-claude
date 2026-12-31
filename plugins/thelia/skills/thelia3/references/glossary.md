@@ -39,7 +39,7 @@
 | `PropelPersistProcessor` | Built-in processor for `Post/Put/Patch` |
 | `PropelRemoveProcessor` | Built-in processor for `Delete` |
 | `EagerLoadingExtension` | Auto JOIN for `#[Relation]` |
-| `FilterExtension` | Applies Thelia `#[ApiFilter]` |
+| `FilterExtension` | Applies the Thelia filters, declared with `#[QueryParameter]` or `#[ApiFilter]` |
 | `ResourceAddonExtension` | JOINs addon tables |
 | `PaginationExtension` | AP pagination |
 | `QueryCollectionExtensionInterface` / `QueryItemExtensionInterface` | Custom auto-tagged query extensions |
@@ -54,7 +54,8 @@
 | `#[Column]` | Override Propel column mapping |
 | `#[CompositeIdentifiers]` | Composite primary keys |
 | `#[ApiResource]` | API Platform (uriTemplate, operations, groups) |
-| `#[ApiFilter]` | Declares a Thelia filter |
+| `#[QueryParameter]` | Declares one public key of a Thelia filter |
+| `#[ApiFilter]` | Older way to declare a Thelia filter, deprecated by API Platform 4.4, still applied |
 | `ApiResourcePropelTransformerService` | Propel <-> Resource mapping |
 | `MetadataService::canUserAccessResource()` | Operation security check |
 | `JwtDecorator` | OpenAPI JWT login decorator |

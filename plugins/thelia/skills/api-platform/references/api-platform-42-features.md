@@ -1,6 +1,6 @@
 # API Platform 4.2: Key Features
 
-Detailed reference for the major features introduced in AP 4.2 for Symfony/Doctrine projects. The Propel bridge (Thelia 3) remains on AP 3.x compatibility mode. These features do not apply to Thelia 3.
+Detailed reference for the major features introduced in AP 4.2 for Symfony/Doctrine projects. On Thelia 3, the Propel bridge takes `QueryParameter` with its own filter classes; the core resources use none of the other features.
 
 ## Contents
 
@@ -163,7 +163,7 @@ final readonly class EnforceAdminSecurityMutator implements OperationMutatorInte
 
 ## Query Parameter (replaces ApiFilter)
 
-AP 4.2 introduces a new filter system based on `QueryParameter`, declared per operation. It gradually replaces `#[ApiFilter]` (deprecated in AP 5.0).
+AP 4.2 introduces a new filter system based on `QueryParameter`, declared per operation. It gradually replaces `#[ApiFilter]` (deprecated since AP 4.4).
 
 See `references/filters.md` (QueryParameter section) for complete examples and a comparison with the legacy system.
 
@@ -181,7 +181,7 @@ Both systems coexist in 4.2:
 
 - **Existing code**: `#[ApiFilter]` works, no forced migration.
 - **New code**: use `QueryParameter`.
-- **AP 5.0**: `#[ApiFilter]` will be deprecated.
+- **AP 4.4**: `#[ApiFilter]` is deprecated, with its removal planned for 6.0.
 
 ## Link Provider (URI variables for subresources)
 

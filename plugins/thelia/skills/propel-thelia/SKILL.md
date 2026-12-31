@@ -418,8 +418,9 @@ core/lib/Thelia/Api/
         new GetCollection(uriTemplate: '/admin/products'),
     ],
 )]
-#[ApiFilter(filterClass: SearchFilter::class, properties: ['ref', 'title' => 'word_start'])]
-#[ApiFilter(filterClass: BooleanFilter::class, properties: ['visible'])]
+#[QueryParameter(key: 'ref', filter: SearchFilter::class, property: 'ref')]
+#[QueryParameter(key: 'title', filter: SearchFilter::class, property: 'title', filterContext: 'word_start')]
+#[QueryParameter(key: 'visible', filter: BooleanFilter::class, property: 'visible')]
 class Product extends AbstractTranslatableResource
 {
     #[Groups([self::GROUP_ADMIN_READ])]

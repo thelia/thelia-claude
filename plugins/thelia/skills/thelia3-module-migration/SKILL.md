@@ -116,7 +116,7 @@ Resource T3:
     operations: [new GetCollection(), new Get()],
     normalizationContext: ['groups' => ['front:brand:read']],
 )]
-#[ApiFilter(filterClass: BooleanFilter::class, properties: ['visible'])]
+#[QueryParameter(key: 'visible', filter: BooleanFilter::class, property: 'visible')]
 class Brand extends AbstractTranslatableResource
 {
     #[Groups(['front:brand:read'])]
