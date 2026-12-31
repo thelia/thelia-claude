@@ -110,6 +110,17 @@ Add `var/propel/test/` to the removal after a vendor or bundle resync. Symptoms:
 
 The core encrypts the API keys of its AI connections with a key derived from `kernel.secret` (`Domain/Ai/Vault/AiKeyCipher`), and the service throws when the secret is empty, so commands fail before they run. `.env.local` is not read under `APP_ENV=test`: a CI job or a test shop needs `APP_SECRET` set in its own environment.
 
+## A module setting or the SMTP password cannot be saved
+
+`EncryptionKeyException` means `THELIA_ENCRYPTION_KEY` is missing or invalid. The shop runs without it and only refuses to store a secret, so an updated shop shows the error long after the update, on the first configuration screen that saves an API key.
+
+```bash
+php Thelia thelia:secrets:generate-key      # prints a key: declare it in the environment, or in the Symfony secrets vault
+php Thelia thelia:secrets:encrypt           # encrypts what is still stored in clear; --dry-run counts only
+```
+
+It is a key of its own, not `APP_SECRET`, and the same on every server that shares the database. To change it, declare the new key in its place, then run `thelia:secrets:encrypt` once with the old one in `THELIA_ENCRYPTION_PREVIOUS_KEY`. A database copied to another environment needs the key it came from, or its secrets typed again. Once the secrets are encrypted, older code cannot read them: to go back, restore the dump taken before the update.
+
 ## PHPStan reports a hundred missing classes after clearing `var/propel`
 
 The generated Propel models live under `var/propel/<env>/model/`. Removing that directory (or running on a fresh clone) makes PHPStan and `lint:twig`/`lint:yaml` fail on classes that are not missing but not generated yet. Run `bin/test-prepare` (or the model generation) first, and run the linters with `--env=test` after it.
@@ -138,9 +149,29 @@ Composer 2.10 and later refuse by default to install a version covered by a regi
 
 A package installed through `installer-paths` (modules, themes) is reinstalled from the registry by any `composer update` or `composer require`, over the directory it targets. A local development clone placed there is clobbered. Use a path repository with `symlink: true` for local work.
 
+## Moving a shop to a new minor
+
+```bash
+composer update                                   # the core and the four themes together
+php local/setup/update.php                        # --no-interaction in a pipeline: it also answers yes to the backup and to the restore
+php Thelia module:refresh                         # applies the schema changes of the modules
+php Thelia thelia:secrets:encrypt                 # once, with THELIA_ENCRYPTION_KEY declared
+php Thelia mail:check-messages                    # stored e-mails the sandbox would refuse
+php Thelia thelia:search:reindex                  # with a search engine installed
+php Thelia cache:warmup --env=prod                # then, in production, the assets:
+php Thelia importmap:install --env=prod
+php Thelia asset-map:compile --env=prod
+```
+
+Read `UPGRADE-3.x.md` of the target minor in `thelia/thelia` first. Two failures come up again and again: a screen of a module answers 500 on an unknown column because `module:refresh` was skipped, and a shop that copied a core class (`Thelia\Model\Order`) answers 500 on its first page because the copy lacks the new methods. Compare every copied class with the new source.
+
+A class that extends or decorates a core service declares the arguments its constructor gained and passes them to the parent. The constructors of services are outside the compatibility promise, so expect this at each minor.
+
 ## A core upgrade runs Flex recipes
 
 `composer update` of the core installs new bundles through their Flex recipes, which write `config/packages/*.yaml`, routes and `.env.dist` entries. Read and commit them with the lock, and update only the packages concerned (`composer update thelia/core thelia/config thelia/setup ...`): `-W` also moves every unrelated dependency it can, a few dozen packages where a few were needed.
+
+A deprecation from LiipImagineBundle about `Templating\Helper\FilterHelper` at each container build comes from a project created before the recipe turned that integration off: set `templating: false` under `liip_imagine` in `config/packages/liip_imagine.yaml`.
 
 ## Module assets are copied once
 
