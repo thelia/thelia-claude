@@ -335,6 +335,25 @@ A module's BO domains are derived from its template directories: `<module>.bo.de
 | `ConfigQuery::read()` returns a stale value | PSR `thelia_config` cache (see §11) - force via `ConfigQuery::write()` or purge |
 | `update()` or `postActivation()` hangs on an `ALTER TABLE` | the core runs both inside a transaction (`ModuleManagement::updateModule`); the transaction keeps a metadata lock on the tables it touched, so DDL sent through another connection waits for it forever on MySQL 8. Run the module's SQL through the `$con` it receives (`new Database($con)`), never through a second `Propel::getConnection()` or PDO handle |
 
+### Settings that hold a secret
+
+An API key, a password or a signing key is declared by its name in the module class. The core then encrypts it in the database with `THELIA_ENCRYPTION_KEY`:
+
+```php
+public static function getSecretConfigNames(): array
+{
+    return ['api_key', 'webhook_secret'];
+}
+```
+
+`getConfigValue()` and `setConfigValue()` still take and return the value in clear, so nothing else changes in the module. On a core before 3.5 the method is never called, which lets one release serve both.
+
+- Read a secret with `getConfigValue()` only. A SQL query or the raw `ModuleConfigI18n` row gives the encrypted text (`thelia:enc:v1:...`).
+- A value saved before the declaration stays in clear until it is saved again, or until `php Thelia thelia:secrets:encrypt` runs.
+- Without a key, `setConfigValue()` on a declared name throws `EncryptionKeyException`. Catch it in the configuration controller and show its message, which names the variable to set.
+- The admin API never returns a declared secret. Do the same on the configuration screen: show whether a value is stored, and keep the stored one when the field comes back empty.
+- A shop that lost its key cannot read its secrets: `getConfigValue()` throws `SecretDecryptionException`. Do not read one on every page.
+
 ### Configuration cache `thelia_config`
 
 `ConfigQuery::read()` does NOT read the `config` table on every call: `ConfigCacheService` caches a snapshot of all configs in the PSR `thelia.cache` pool (key `thelia_config`). Consequences:
