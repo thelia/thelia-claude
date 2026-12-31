@@ -223,27 +223,31 @@ Two levels:
 
 The core rules come **before** the project's `access_control` entries and Symfony applies the first match, so a project rule under `^/api/admin`, `^/api/front/account`, the login and refresh routes, `^/api/docs` or `^/api/mcp` is never reached. Check by replaying the request with a token.
 
-**Admin permissions**: an API resource of a module, or a controller under `/api/admin`, with no entry linking its class to an `AdminResources` code in the `thelia.api.admin_resources` parameter is refused to every administrator who is not a superadministrator.
+**Admin permissions**: an API resource of a module, or a controller under `/api/admin`, with no entry linking its class to an `AdminResources` code in the `thelia.api.admin_resources` parameter is refused to every administrator who is not a superadministrator. Writing a module, its images or its settings through the admin API also needs the access on that module (Modules tab of the profile), on top of `admin.module`.
 
 **2. `security:` ExpressionLanguage on the operation**:
 - Evaluated AFTER `fetchData`, on the loaded `object`.
 - `user` variable = admin or customer depending on `isAdminRoute()` (`MetadataService.php:104`).
-- Examples: `Order` `security: 'object.customer.getId() == user.getId()'`, `Cart` `security: 'is_granted("ROLE_CUSTOMER") and object.customer.getId() == user.getId()'`.
+- Examples: `Customer` `security: 'is_granted("ROLE_CUSTOMER") and object.getId() == user.getId()'`, `OrderProduct` `security: 'object.order.customer.getId() == user.getId()'`. The orders and the addresses go through voters (`CompanyVoter`), because the buyers of a company share some of them: never copy an owner check on these two into a module, read them through their resource, or `AddressAccess` for an address in PHP.
 
 `MetadataService::canUserAccessResource()` (`MetadataService.php:64`) delegates. On failure: log + `return null` (no exception in prod).
 
 JWT Lexik 3.2: firewalls injected dynamically by the kernel. Login routes `POST /api/{front,admin}/login` return `{"token": "...", "refresh_token": "...", "refresh_token_ttl": 2592000}`. Access token TTL configurable via `JWT_TOKEN_TTL` (default 3600s), refresh token via `JWT_REFRESH_TOKEN_TTL` (default 30 days).
 
-**Refresh flow**: `POST /api/{front,admin}/token/refresh` with `{"refresh_token": "..."}` returns a new access + refresh pair. Single-use on the `RefreshTokenService` side (cache-backed via `thelia.cache`), so replay -> 401. Token scope (admin vs customer) is checked on the endpoint, so a customer refresh token sent to `/api/admin/token/refresh` -> 401.
+**Refresh flow**: `POST /api/{front,admin}/token/refresh` with `{"refresh_token": "..."}` returns a new access + refresh pair. Single-use on the `RefreshTokenService` side (stored in the `thelia.cache.security` pool, which a cache clear leaves alone), so replay -> 401. A changed password ends the refresh tokens issued under the old one. Token scope (admin vs customer) is checked on the endpoint, so a customer refresh token sent to `/api/admin/token/refresh` -> 401.
 
 ```php
 #[ApiResource(
-    uriTemplate: '/front/orders/{id}',
+    uriTemplate: '/front/account/loyalty_cards/{id}',
     operations: [
         new Get(security: 'object.customer.getId() == user.getId()'),
     ],
 )]
 ```
+
+**What the public API hides on its own.** `/api/front` serves the products, categories and brands that are online, with what hangs from them (sale elements, prices, images, documents), and the images and documents that are visible. The rest is left out of the collections and answers 404 by id, whatever `visible` filter the client sends. `resources()` in a template still reads offline and hidden rows, because an order history shows them: a theme that lists products filters on `visible` itself.
+
+**404, not 403, for another customer's row.** On `/api/front/account/orders/{id}` and `/api/front/account/addresses/{id}`, a row the caller cannot reach reads as missing. Do the same in a module: bound the query with an extension rather than refusing after the read, so the answer does not reveal that the id exists.
 
 ### 6.0 Front `Customer` - mandatory ownership
 
