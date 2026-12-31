@@ -40,6 +40,12 @@ final class MyPayment extends AbstractPaymentModule
 {
     public const DOMAIN_NAME = 'mypayment';
 
+    // Encrypted in the database, see modules.md "Settings that hold a secret"
+    public static function getSecretConfigNames(): array
+    {
+        return ['api_key'];
+    }
+
     public function pay(Order $order): ?Response
     {
         $gatewayUrl = 'https://psp.example.com/pay';
@@ -202,6 +208,63 @@ public function callback(Request $request, EventDispatcherInterface $dispatcher)
 }
 ```
 
+### Refund through the provider
+
+A module that can give money back implements `PaymentModuleWithRefundInterface`. The order page then offers the refund. Without it, the merchant can only record a refund made elsewhere.
+
+```php
+final class MyPayment extends AbstractPaymentModule implements PaymentModuleWithRefundInterface
+{
+    public function supportsRefund(): bool
+    {
+        return '' !== self::getConfigValue('api_key', '');
+    }
+
+    public function refund(
+        Order $order,
+        float $amount,
+        OrderPaymentTransaction $transaction,
+        RefundReason $reason,
+        ?string $comment,
+    ): PaymentOperationResult {
+        $answer = $this->client()->refund($order->getTransactionRef(), $amount, 'refund-'.$transaction->getId());
+
+        return match ($answer->status) {
+            'done' => PaymentOperationResult::succeeded($answer->reference),
+            'pending' => PaymentOperationResult::pending($answer->reference),
+            default => PaymentOperationResult::failed($answer->code, $answer->message, $answer->reference),
+        };
+    }
+}
+```
+
+- Before the call, the core has checked the amount against what the payment journal says was collected, refused the same amount asked twice within a minute, and written `$transaction` as pending. The module calls the provider and reports, nothing more: it changes neither the order status nor the stock.
+- Pass the id of `$transaction` as the idempotency key of the provider.
+- An exception other than `PaymentRefusedException` means "no answer": the line stays pending, because the money may have left. Do not turn a timeout into `failed()`.
+- After `pending()`, the notification of the provider settles the line through `PaymentTransactionRecorder::settle()`.
+- A provider that sometimes gives back the whole payment or nothing implements `PaymentModuleRefundingInFullInterface`. `refundsOnlyInFull($order)` runs when the order page is shown, so it reads what the module already knows and never calls the provider.
+- The core calls the module with the settings of the sale unit the order was placed on. In a notification controller, read them with `getConfigValueForSaleUnit($order->getSaleUnitId(), 'api_key')`.
+- A refund made in the provider's own back office is reported with `PaymentTransactionRecorder::recordRefund()`, with the provider's reference, so that a replayed notification finds the same line.
+- Accounting or credit note code listens to `ORDER_REFUNDED`, sent once per refund that went through.
+- The right is `admin.order.payment-refund`, which no profile has by default.
+
+In code, start a refund with `PaymentRefundService::refund($order, $amount, $reason, $comment)` (`null` as amount gives back all that is left), or `recordOfflineRefund()` for a bank transfer or a cheque.
+
+### Optional payment contracts
+
+All are interfaces of `Thelia\Module`, on top of `PaymentModuleInterface`:
+
+| Interface | The module says |
+|---|---|
+| `PaymentModuleWithCaptureInterface` | it authorizes first and captures later (`capture()`, `voidAuthorization()`) |
+| `PaymentModuleWithRefundInterface` | it refunds through the provider |
+| `PaymentModuleWithStoredMethodsInterface` | it can keep a card for the customer. No module is offered to do so without `THELIA_ENCRYPTION_KEY` |
+| `BalanceChargingPaymentModuleInterface` | it charges what a gift card or a credit note left to pay |
+| `DeferredPaymentModuleInterface` | it takes no money when the order is placed |
+| `OnAccountPaymentModuleInterface` | the customer pays later on account; the core counts the order in the credit |
+
+`supportsPaymentRetry()` answers `false` by default. Answer `true` only when the provider reference changes at each attempt and the notification finds the order by its own reference. A module that does not support it writes the provider reference in `order.transaction_ref`: kept in a table of the module alone, the core cannot see that the order was already sent to the provider and may ask to charge it again after an edit.
+
 ## 2. AbstractDeliveryModule (delivery)
 
 (`core/lib/Thelia/Module/AbstractDeliveryModule.php` implements `DeliveryModuleInterface`)
@@ -278,6 +341,10 @@ Three options if you need the TaxEngine helper:
 
 Use `WithState` if pricing varies at the state level (e.g. US, CA, AU) OR if you want the VAT helper.
 
+### Data the buyer picks (pickup point, slot)
+
+`ShippingFacade::setDeliveryData($key, $value)` keeps it in the session, and `getDeliveryData()` reads it back. It is erased once the order is placed: copy what the shipment needs to a table of the module while the order is created.
+
 ### `Country::getAreaId()` deprecated
 
 `core/lib/Thelia/Model/Country.php:64-66` - "a country may belong to several Areas". To map a country to a module pricing zone, **do not reuse `Country::getAreaId()`** or the Thelia `Area` (coupled to global merchant config). Create a custom mapping table in the module (`mymodule_zone_country` with FK `country_id` + `zone_id`).
@@ -300,14 +367,16 @@ final class ConfigController extends BaseAdminController
         }
 
         if ($request->isMethod('POST')) {
-            MyPayment::setConfigValue('api_key', $request->request->get('api_key', ''));
+            if ('' !== $apiKey = trim((string) $request->request->get('api_key', ''))) {
+                MyPayment::setConfigValue('api_key', $apiKey);   // an empty field keeps the stored key
+            }
             MyPayment::setConfigValue('mode', $request->request->get('mode', 'sandbox'));
             $this->addFlashMessage('success', 'Configuration saved');
             return $this->redirectToRoute('mypayment_admin_config');
         }
 
         return $this->render('mypayment/config', [
-            'api_key' => MyPayment::getConfigValue('api_key', ''),
+            'has_api_key' => '' !== MyPayment::getConfigValue('api_key', ''),   // never print the key back
             'mode'    => MyPayment::getConfigValue('mode', 'sandbox'),
         ]);
     }
