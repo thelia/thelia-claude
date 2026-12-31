@@ -8,7 +8,7 @@ What a pull request on `thelia/thelia` is held to, and what its CI says. Module 
 
 Covered (public): PHP classes of `core/lib/Thelia` not marked `@internal`, events and their payload getters, hooks, Twig functions/filters/tests/globals registered by the core and the official themes, API resources (operations, fields), route names and parameters, configuration variables, the tables and columns of `local/config/schema.xml`.
 
-Not covered: `@internal`, `Test` namespaces, generated `Model\Base` / `Model\Map` classes, theme markup and CSS class names, messages, listener order at equal priority.
+Not covered: `@internal`, the constructors of the services registered in the container (get the service, never build it), the PHP classes of the `Purchasing`, `OrderApproval`, `Quote`, `Credit` and `Company` domains (their tables, events, routes and API resources are), `Test` namespaces, generated `Model\Base` / `Model\Map` classes, theme markup and CSS class names, messages, listener order at equal priority.
 
 **Removing a Twig function or filter from a theme breaks every published module that calls it.** Deprecate first, in a minor release, with the replacement available in the same release:
 
